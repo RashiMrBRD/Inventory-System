@@ -617,6 +617,22 @@ final class SecurityRegressionTest extends TestCase
         self::assertStringContainsString('[F,L]', $source);
     }
 
+    public function testRootHtaccessRoutesApiAndPublicPrefixIndependent(): void
+    {
+        $source = $this->source('.htaccess');
+
+        // REQUEST_URI contains the deployment prefix (e.g. /inventory/), so
+        // conditions anchored on ^/api/ or ^/public/ can never match in
+        // subdirectory deployments and the API gets rewritten into public/.
+        self::assertDoesNotMatchRegularExpression('/RewriteCond\s+%\{REQUEST_URI\}\s+!\^\/api\//', $source);
+        self::assertDoesNotMatchRegularExpression('/RewriteCond\s+%\{REQUEST_URI\}\s+!\^\/public\//', $source);
+        // The pass-through must be pattern-based, which is relative to the
+        // .htaccess directory and therefore prefix-independent.
+        self::assertMatchesRegularExpression('/RewriteRule\s+\^\(public\|api\)\(\/\|\$\)\s+-\s+\[L\]/', $source);
+        // The favicon rule must not gate on the absolute REQUEST_URI either.
+        self::assertDoesNotMatchRegularExpression('/RewriteCond\s+%\{REQUEST_URI\}\s+\^\\\\\/favicon/', $source);
+    }
+
     public function testApiDocumentationDoesNotNormalizeKnownDefaultCredentials(): void
     {
         $source = $this->source('api/v1/index.php');
