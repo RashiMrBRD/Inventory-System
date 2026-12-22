@@ -105,7 +105,7 @@ foreach (['localhost', '127.0.0.1', '::1', $appDomain] as $defaultHost) {
 
 return [
     'app_name' => 'Inventory Management System',
-    'app_version' => '0.5.0',
+    'app_version' => '0.5.1',
     'environment' => getenv('APP_ENV') ?: 'development',
     'debug' => getenv('APP_DEBUG') === 'true',
     'timezone' => 'UTC',

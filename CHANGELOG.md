@@ -1,5 +1,21 @@
 # Changelog
 
+## update 0.5.1 - 12.22.2026
+maintenance and infrastructure release focusing on deployment reliability, repository hygiene, and automated publishing.
+
+Bug fixes:
+- fixed the REST API being unreachable in subdirectory deployments. The root `.htaccess` evaluated rewrite conditions against `%{REQUEST_URI}`, which includes the deployment prefix, so API requests in subdirectory installations were rewritten into the front controller. The pass-through is now pattern-based and prefix-independent. (resolves #4)
+- removed the archived `legacy/` directory, an orphaned pre-rewrite CRUD implementation with no inbound references. (resolves #6)
+- removed outdated demo credential text from the archived legacy login page.
+
+Infrastructure and automation:
+- added a CI workflow running composer validation, `php -l` linting, and the PHPUnit regression suite on every pull request.
+- added OCI image metadata labels to the Dockerfile so published container packages link back to this repository.
+- added a container publishing workflow that builds and pushes the production image to ghcr.io on manual dispatch and on published releases. Image tags follow `app_version` from `config/app.php`.
+
+Documentation:
+- typography consistency pass across UI text and documentation.
+
 ## update 0.5.0 - 12.22.2026
 security hardening release. This version remediates vulnerabilities identified during a security audit of the application and its dependency tree. All changes were validated with a new PHPUnit regression suite (105 tests, 1130 assertions) and `composer audit` reports no known vulnerability advisories for the pinned dependencies.
 
