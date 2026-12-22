@@ -46,6 +46,11 @@ RUN composer install --no-dev --no-scripts --optimize-autoloader --no-interactio
 # Stage 2: Production - Final lightweight image
 FROM php:8.5-apache AS production
 
+# OCI image metadata. The source label is what links the published package
+# to this repository on GitHub Packages (ghcr.io).
+LABEL org.opencontainers.image.source="https://github.com/RashiMrBRD/Inventory-System" \
+      org.opencontainers.image.description="Inventory System - PHP/MongoDB inventory management"
+
 # Install runtime dependencies only
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libzip5 \
