@@ -507,8 +507,8 @@ ob_start();
         <td class="font-mono font-medium"><?php echo htmlspecialchars($projectId); ?></td>
         <td class="font-medium"><?php echo htmlspecialchars($project['name'] ?? ''); ?></td>
         <td><?php echo htmlspecialchars($project['client'] ?? ''); ?></td>
-        <td><?php echo $startDate ? date('M d, Y', strtotime($startDate)) : '—'; ?></td>
-        <td><?php echo $endDate ? date('M d, Y', strtotime($endDate)) : '—'; ?></td>
+        <td><?php echo $startDate ? date('M d, Y', strtotime($startDate)) : '-'; ?></td>
+        <td><?php echo $endDate ? date('M d, Y', strtotime($endDate)) : '-'; ?></td>
         <td class="font-semibold"><?php echo CurrencyHelper::format($budget, 0); ?></td>
         <td><?php echo CurrencyHelper::format($spent, 0); ?></td>
         <td>
@@ -1008,7 +1008,7 @@ ob_start();
               <div style="display: flex; justify-content: space-between; padding: 0.625rem 0.875rem; background: white; border-radius: 7px;"><span style="color: hsl(215 16% 47%); font-weight: 500; font-size: 0.8125rem;">Progress</span><span id="projectProgressDisplay" style="font-weight: 700; color: hsl(222 47% 17%); font-size: 0.8125rem;">0%</span></div>
               <div style="display: flex; justify-content: space-between; padding: 0.625rem 0.875rem; background: white; border-radius: 7px;"><span style="color: hsl(215 16% 47%); font-weight: 500; font-size: 0.8125rem;">Tasks</span><span id="projectTasksDisplay" style="font-weight: 700; color: hsl(222 47% 17%); font-size: 0.8125rem;">0/0</span></div>
               <div style="display: flex; justify-content: space-between; padding: 0.625rem 0.875rem; background: white; border-radius: 7px;"><span style="color: hsl(215 16% 47%); font-weight: 500; font-size: 0.8125rem;">Team</span><span id="projectTeamDisplay" style="font-weight: 700; color: hsl(222 47% 17%); font-size: 0.8125rem;">0 members</span></div>
-              <div style="display: flex; justify-content: space-between; padding: 0.625rem 0.875rem; background: white; border-radius: 7px;"><span style="color: hsl(215 16% 47%); font-weight: 500; font-size: 0.8125rem;">Dates</span><span id="projectDatesDisplay" style="font-weight: 700; color: hsl(222 47% 17%); font-size: 0.8125rem;">—</span></div>
+              <div style="display: flex; justify-content: space-between; padding: 0.625rem 0.875rem; background: white; border-radius: 7px;"><span style="color: hsl(215 16% 47%); font-weight: 500; font-size: 0.8125rem;">Dates</span><span id="projectDatesDisplay" style="font-weight: 700; color: hsl(222 47% 17%); font-size: 0.8125rem;">-</span></div>
             </div>
           </div>
 
@@ -1604,7 +1604,7 @@ function updateProjectSummary() {
     if (progEl) progEl.textContent = `${progress}%`;
     if (tasksEl) tasksEl.textContent = `${done}/${totalTasks}`;
     if (teamEl) teamEl.textContent = `${teamCount} member${teamCount === 1 ? '' : 's'}`;
-    if (datesEl) datesEl.textContent = start && end ? `${start} → ${end}` : (start || end || '—');
+    if (datesEl) datesEl.textContent = start && end ? `${start} → ${end}` : (start || end || '-');
   } catch (e) {
     console.warn('Failed to update project summary', e);
   }
@@ -3191,11 +3191,11 @@ function changeProjectStatus(projectId) {
                 <div style="background: hsl(240 5% 98%); border: 1px solid hsl(240 6% 90%); border-radius: 8px; padding: 1.5rem;">
                   <h3 style="margin: 0 0 1rem; font-size: 0.8125rem; font-weight: 600; color: hsl(222 47% 17%);">Status Guide</h3>
                   <div style="display: flex; flex-direction: column; gap: 0.75rem; font-size: 0.8125rem; color: hsl(222 47% 17%); line-height: 1.5;">
-                    <div><strong>Active</strong> — Ongoing work</div>
-                    <div><strong>On Hold</strong> — Temporary pause</div>
-                    <div><strong>Completed</strong> — Work finished</div>
-                    <div><strong>Draft</strong> — Planning stage</div>
-                    <div><strong>Archived</strong> — Long-term storage</div>
+                    <div><strong>Active</strong> - Ongoing work</div>
+                    <div><strong>On Hold</strong> - Temporary pause</div>
+                    <div><strong>Completed</strong> - Work finished</div>
+                    <div><strong>Draft</strong> - Planning stage</div>
+                    <div><strong>Archived</strong> - Long-term storage</div>
                   </div>
                 </div>
               </div>
@@ -4664,8 +4664,8 @@ function sortTable(column) {
       bVal = parseFloat(cellB.textContent.replace(/[^0-9.-]/g, '')) || 0;
     } else if (column === 'start_date' || column === 'end_date') {
       // Parse date text
-      aVal = cellA.textContent === '—' ? 0 : new Date(cellA.textContent).getTime();
-      bVal = cellB.textContent === '—' ? 0 : new Date(cellB.textContent).getTime();
+      aVal = cellA.textContent === '-' ? 0 : new Date(cellA.textContent).getTime();
+      bVal = cellB.textContent === '-' ? 0 : new Date(cellB.textContent).getTime();
     } else if (column === 'progress') {
       // Extract percentage from progress cell
       const progressTextA = cellA.querySelector('span:last-child')?.textContent || '0%';
@@ -6494,10 +6494,10 @@ function loadFiltersFromStorage() {
       if (filters.projectName && !projectName.includes(filters.projectName)) shouldShow = false;
       
       // Date range filtering
-      if (filters.dateFrom && startDate !== '—') {
+      if (filters.dateFrom && startDate !== '-') {
         if (new Date(startDate) < new Date(filters.dateFrom)) shouldShow = false;
       }
-      if (filters.dateTo && startDate !== '—') {
+      if (filters.dateTo && startDate !== '-') {
         if (new Date(startDate) > new Date(filters.dateTo)) shouldShow = false;
       }
       
@@ -6606,7 +6606,7 @@ function applyAdvancedFilters() {
       shouldShow = false;
     }
     
-    if (filters.dateFrom && startDate !== '—') {
+    if (filters.dateFrom && startDate !== '-') {
       const rowDate = new Date(startDate);
       const filterDate = new Date(filters.dateFrom);
       if (rowDate < filterDate) {
@@ -6614,7 +6614,7 @@ function applyAdvancedFilters() {
       }
     }
     
-    if (filters.dateTo && startDate !== '—') {
+    if (filters.dateTo && startDate !== '-') {
       const rowDate = new Date(startDate);
       const filterDate = new Date(filters.dateTo);
       if (rowDate > filterDate) {

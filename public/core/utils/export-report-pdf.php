@@ -126,11 +126,11 @@ ob_start();
         <table>
             <tr>
                 <th>Company</th>
-                <td><?php echo htmlspecialchars($branding['company_name'] ?: '—'); ?></td>
+                <td><?php echo htmlspecialchars($branding['company_name'] ?: '-'); ?></td>
             </tr>
             <tr>
                 <th>Prepared By</th>
-                <td><?php echo htmlspecialchars($_SESSION['user_name'] ?? '—'); ?></td>
+                <td><?php echo htmlspecialchars($_SESSION['user_name'] ?? '-'); ?></td>
             </tr>
             <?php if (!empty($branding['company_address'])): ?>
             <tr>

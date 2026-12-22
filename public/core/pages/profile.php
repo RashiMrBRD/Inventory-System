@@ -198,8 +198,8 @@ function logSecurityEvent(string $desc, string $type = 'security', array $meta =
 }
 
 // Prepare profile analytics (Last Login, 2FA, Devices)
-$lastLoginDisplay = '—';
-$lastActivityDisplay = '—';
+$lastLoginDisplay = '-';
+$lastActivityDisplay = '-';
 $deviceBrowser = '';
 $deviceOS = '';
 $ipAddress = '';
@@ -219,7 +219,7 @@ if (empty($firstname) && empty($lastname) && !empty($user['full_name'])) {
 }
 
 // Calculate age from birthday
-$ageDisplay = '—';
+$ageDisplay = '-';
 if (!empty($user['birthday'])) {
     $birthday = new DateTime($user['birthday']);
     $today = new DateTime();
@@ -234,8 +234,8 @@ try {
         $latestSessions = $sessionService->getAllSessions($userId, 1);
         if (!empty($latestSessions)) {
             $latest = $latestSessions[0];
-            $lastLoginDisplay = $latest['login_time'] ?? '—';
-            $lastActivityDisplay = $latest['last_activity'] ?? '—';
+            $lastLoginDisplay = $latest['login_time'] ?? '-';
+            $lastActivityDisplay = $latest['last_activity'] ?? '-';
             $deviceBrowser = $latest['browser'] ?? '';
             $deviceOS = $latest['os'] ?? '';
             $ipAddress = $latest['ip_address'] ?? '';
@@ -1498,15 +1498,15 @@ textarea {
     <div style="display: flex; flex-direction: column; gap: 0.5rem;">
       <div class="metrics-grid">
         <div class="metric-card">
-          <div class="metric-value"><?php echo htmlspecialchars($user['role'] ?? '—'); ?></div>
+          <div class="metric-value"><?php echo htmlspecialchars($user['role'] ?? '-'); ?></div>
           <div class="metric-label">Role</div>
         </div>
         <div class="metric-card">
-          <div class="metric-value"><?php echo htmlspecialchars($user['username'] ?? '—'); ?></div>
+          <div class="metric-value"><?php echo htmlspecialchars($user['username'] ?? '-'); ?></div>
           <div class="metric-label">Username</div>
         </div>
         <div class="metric-card">
-          <div class="metric-value"><?php echo htmlspecialchars($user['email'] ?? '—'); ?></div>
+          <div class="metric-value"><?php echo htmlspecialchars($user['email'] ?? '-'); ?></div>
           <div class="metric-label">Email</div>
         </div>
         <div class="metric-card">
@@ -1787,7 +1787,7 @@ textarea {
                           <div style="display:flex; align-items:center; justify-content: space-between; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.5rem 0.75rem;">
                             <div>
                               <div style="font-weight:600;">
-                                <?php echo htmlspecialchars(strtoupper($m['type'] ?? '')); ?> — <?php echo htmlspecialchars($m['provider'] ?? ''); ?>
+                                <?php echo htmlspecialchars(strtoupper($m['type'] ?? '')); ?> - <?php echo htmlspecialchars($m['provider'] ?? ''); ?>
                               </div>
                               <div class="form-helper">
                                 <?php echo htmlspecialchars($m['label'] ?? ($m['masked'] ?? '')); ?>
@@ -2256,7 +2256,7 @@ function renderSessionsTable(sessions) {
       statusBadge = '<span class="badge">Active</span>';
     }
     
-    let actionBtn = '<span class="form-helper">—</span>';
+    let actionBtn = '<span class="form-helper">-</span>';
     if (!sess.is_current && sess.is_active) {
       actionBtn = `<form method="POST" style="display:inline-block;" onsubmit="return confirm('End this session?');">
         <input type="hidden" name="action" value="end_session">

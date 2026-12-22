@@ -911,8 +911,8 @@ ob_start();
             <div style="display: flex; flex-direction: column; gap: 0.625rem;">
               <div style="display: flex; justify-content: space-between; padding: 0.75rem 1rem; background: white; border-radius: 7px;"><span style="color: hsl(215 16% 47%); font-weight: 500; font-size: 0.8125rem;">Packages</span><span id="modalPackagesCount" style="font-weight: 700; color: hsl(222 47% 17%); font-size: 0.8125rem;">0</span></div>
               <div style="display: flex; justify-content: space-between; padding: 0.75rem 1rem; background: white; border-radius: 7px;"><span style="color: hsl(215 16% 47%); font-weight: 500; font-size: 0.8125rem;">Total Weight</span><span id="modalTotalWeight" style="font-weight: 700; color: hsl(222 47% 17%); font-size: 0.8125rem; white-space: nowrap;">0.00 lbs</span></div>
-              <div style="display: flex; justify-content: space-between; padding: 0.75rem 1rem; background: white; border-radius: 7px;"><span style="color: hsl(215 16% 47%); font-weight: 500; font-size: 0.8125rem;">Carrier</span><span id="modalCarrier" style="font-weight: 700; color: hsl(222 47% 17%); font-size: 0.8125rem; text-align: right;">—</span></div>
-              <div style="display: flex; justify-content: space-between; padding: 0.75rem 1rem; background: white; border-radius: 7px;"><span style="color: hsl(215 16% 47%); font-weight: 500; font-size: 0.8125rem;">Service</span><span id="modalService" style="font-weight: 700; color: hsl(222 47% 17%); font-size: 0.8125rem; text-align: right; word-break: break-word;">—</span></div>
+              <div style="display: flex; justify-content: space-between; padding: 0.75rem 1rem; background: white; border-radius: 7px;"><span style="color: hsl(215 16% 47%); font-weight: 500; font-size: 0.8125rem;">Carrier</span><span id="modalCarrier" style="font-weight: 700; color: hsl(222 47% 17%); font-size: 0.8125rem; text-align: right;">-</span></div>
+              <div style="display: flex; justify-content: space-between; padding: 0.75rem 1rem; background: white; border-radius: 7px;"><span style="color: hsl(215 16% 47%); font-weight: 500; font-size: 0.8125rem;">Service</span><span id="modalService" style="font-weight: 700; color: hsl(222 47% 17%); font-size: 0.8125rem; text-align: right; word-break: break-word;">-</span></div>
               
               <!-- Cost Breakdown -->
               <div style="border-top: 1px solid hsl(214 20% 92%); margin-top: 0.5rem; padding-top: 0.75rem;">
@@ -1702,8 +1702,8 @@ function updateShipmentSummary() {
 
     if (packagesEl) packagesEl.textContent = String(pkgs.length);
     if (weightEl) weightEl.textContent = `${totalWeight} lbs`;
-    if (carrierEl) carrierEl.textContent = carrier || '—';
-    if (serviceEl) serviceEl.textContent = serviceText || '—';
+    if (carrierEl) carrierEl.textContent = carrier || '-';
+    if (serviceEl) serviceEl.textContent = serviceText || '-';
     if (shippingCostEl) shippingCostEl.textContent = `${currencySymbol}${shippingCost.toFixed(2)}`;
     if (insuranceEl) insuranceEl.textContent = `${currencySymbol}${insurance.toFixed(2)}`;
     if (totalCostEl) totalCostEl.textContent = `${currencySymbol}${totalCost.toFixed(2)}`;

@@ -1689,7 +1689,7 @@ input[type="checkbox"] {
         </div>
         <div class="je-info-row">
           <span class="je-info-label">Reference</span>
-          <span class="je-info-value" id="summary-ref">—</span>
+          <span class="je-info-value" id="summary-ref">-</span>
         </div>
         <div class="je-info-row">
           <span class="je-info-label">Lines Count</span>
@@ -2123,9 +2123,9 @@ function generateReferenceNumber() {
 function updateSummary() {
   const date = document.getElementById('entry_date').value;
   const type = document.getElementById('entry_type').selectedOptions[0].text;
-  const ref = document.getElementById('reference').value || '—';
+  const ref = document.getElementById('reference').value || '-';
   
-  document.getElementById('summary-date').textContent = date || '—';
+  document.getElementById('summary-date').textContent = date || '-';
   document.getElementById('summary-type').textContent = type;
   document.getElementById('summary-ref').textContent = ref;
 }

@@ -400,7 +400,7 @@ body.mobile-menu-open {
   height: 100%;
 }
 
-/* Explicit Theme Overrides — respect settings.php selection */
+/* Explicit Theme Overrides - respect settings.php selection */
 /* Dark theme explicitly selected */
 body[data-theme="dark"] .mobile-menu,
 body[data-resolved-theme="dark"] .mobile-menu {

@@ -880,7 +880,7 @@ renderExperimentalWarning('Dashboard - Welcome');
           <span><?php echo $revenueChange > 0 ? '+' : ''; ?><?php echo $revenueChange; ?>%</span>
         </div>
         <?php else: ?>
-        <div style="font-size: 0.75rem; color: var(--text-secondary);">—</div>
+        <div style="font-size: 0.75rem; color: var(--text-secondary);">-</div>
         <?php endif; ?>
       </div>
       
