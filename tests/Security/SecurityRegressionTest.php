@@ -624,6 +624,15 @@ final class SecurityRegressionTest extends TestCase
         self::assertStringNotContainsString('admin123', $source);
     }
 
+
+    public function testLegacyLoginPageDoesNotDisplayDefaultCredentials(): void
+    {
+        $source = $this->source('legacy/login.php');
+
+        self::assertStringNotContainsString('admin123', $source);
+        self::assertStringNotContainsString('Demo Credentials', $source);
+    }
+
     private function source(string $relativePath): string
     {
         $path = dirname(__DIR__, 2) . '/' . $relativePath;
