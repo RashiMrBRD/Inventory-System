@@ -28,7 +28,7 @@ This application is a web-based inventory and financial tracking system built fo
 
 | Area | Specification | Details |
 |------|---------------|---------|
-| Runtime environment | PHP 8.3+ with Composer | Composer configuration allows PHP 7.4 or newer, but the project is designed and tested against PHP 8.3 for better performance and security. |
+| Runtime environment | PHP 8.4+ with Composer | The project requires PHP 8.4 or newer for security support and dependency compatibility. |
 | Web server | Apache 2.4 or Nginx | Production deployments should point the document root to the `public/` directory and enable URL rewriting for clean routes. |
 | Database | MongoDB 7.0+ | Uses the official `mongodb/mongodb` PHP driver via Composer and stores users, inventory, journal entries, notifications, and related financial data. |
 | Application architecture | MVC with REST API | Controllers, models, and services live under `src/` with PSR-4 autoloading, while `/api/v1` exposes JSON endpoints for authentication, inventory operations, and statistics. |
@@ -154,7 +154,7 @@ Behind the scenes, the system uses a clean MVC architecture with PSR-4 autoloadi
 <h2>What You Need To Run This System</h2>
 </div>
 
-Before you start, there are a few technical requirements that your server or computer needs to meet. The system is built on PHP version 8.3 or newer because this version provides the latest security features and performance improvements. For data storage, you will need MongoDB version 7.0 or newer, which is a modern database that handles inventory data efficiently.
+Before you start, there are a few technical requirements that your server or computer needs to meet. The system is built on PHP version 8.4 or newer because this version provides the latest security features and performance improvements. For data storage, you will need MongoDB version 7.0 or newer, which is a modern database that handles inventory data efficiently.
 
 You can run the application on either Apache version 2.4 or Nginx web servers, depending on your preference or existing infrastructure. Composer is required for managing PHP dependencies, and while you can install everything manually, using Docker and Docker Compose is highly recommended because it simplifies the entire setup process and ensures consistency across different environments.
 
@@ -299,11 +299,21 @@ The system uses several well-established design patterns that make the code easi
 <h2>Installing Without Docker</h2>
 </div>
 
-If you prefer not to use Docker or need to run the system on an existing server, you can install it manually. Before you begin, make sure you have XAMPP installed or at least Apache with PHP 8.3 or newer. You will also need MongoDB version 7.0 or higher and Composer for dependency management. There is one additional step that is important, which is adding the MongoDB PHP extension to your `php.ini` file by including the line `extension=mongodb`.
+If you prefer not to use Docker or need to run the system on an existing server, you can install it manually. Before you begin, make sure you have XAMPP installed or at least Apache with PHP 8.4 or newer. You will also need MongoDB version 7.0 or higher and Composer for dependency management. There is one additional step that is important, which is adding the MongoDB PHP extension to your `php.ini` file by including the line `extension=mongodb`.
 
 Once you have all the prerequisites ready, clone the repository to your local machine and navigate into the `inventory` directory. Run `composer install` to download all required PHP dependencies. Next, create your environment configuration file by copying the sample file with `cp .env.sample .env`, then open the `.env` file and edit it with your MongoDB credentials.
 
-After configuration is complete, initialize the database by visiting `http://localhost/inventory/scripts/setup_mongodb` in your browser. This script will create the necessary database structure and prepare everything for first use. Finally, you can access the application by navigating to `http://localhost/inventory/public/login` where you will be prompted to create your admin account.
+After configuration is complete, initialize the database by running the setup script from the command line. The script is non-destructive: it creates the indexes the application expects and never drops collections or creates user accounts.
+
+```bash
+# Linux / macOS
+php scripts/setup_mongodb.php
+
+# Windows (XAMPP)
+C:\xampp\php\php.exe scripts\setup_mongodb.php
+```
+
+Finally, you can access the application by navigating to `http://localhost/inventory/public/login` where you will be prompted to create your admin account. Note that the `scripts/` directory is intentionally blocked from web access for security reasons, so the setup script must be run from the command line.
 
 <div align="center">
 <h2>Quick Testing Without Web Server Setup</h2>
@@ -513,11 +523,11 @@ C:\xampp\apache\logs\error.log
 <details>
 <summary><b>❌ Login not working</b></summary>
 
-When login does not work even though you entered the correct credentials, you might need to initialize the database. Visit `http://localhost/inventory/scripts/setup_mongodb` to run the setup script that creates the necessary database structure and user accounts.
+When login does not work even though you entered the correct credentials, you might need to initialize the database. Run the setup script from the command line to create the necessary database indexes. The script is non-destructive and never creates user accounts — administrator accounts are created through the application's first-run registration screen.
 
-**Initialize the database by visiting:**
-```
-http://localhost/inventory/scripts/setup_mongodb
+**Initialize the database by running:**
+```bash
+php scripts/setup_mongodb.php
 ```
 </details>
 

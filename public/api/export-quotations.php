@@ -1,24 +1,35 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Export Quotations API Endpoint
  * Exports quotations to XLSX format with professional formatting
  * Features: Color coding, formulas, summaries, and proper alignment
  */
 
-session_start();
+\App\Helper\SessionHelper::start();
 
 // Initialize timezone
-require_once __DIR__ . '/../init_timezone.php';
+require_once __DIR__ . '/../core/utils/init_timezone.php';
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
 
-require_once __DIR__ . '/../../vendor/autoload.php';
+if (!CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
+    exit;
+}
 
+
+use App\Helper\CsrfHelper;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
@@ -44,6 +55,10 @@ $currency = $input['currency'] ?? '$';
 $currencyCode = $input['currencyCode'] ?? 'USD';
 $timezone = $input['timezone'] ?? 'UTC';
 $timestamp = date('Y-m-d H:i:s', strtotime($input['timestamp']));
+
+// Treat client-provided cell content as text. Only application-generated
+// formulas are written explicitly below, preventing spreadsheet formula injection.
+Cell::setValueBinder(new StringValueBinder());
 
 // Create new Spreadsheet
 $spreadsheet = new Spreadsheet();
@@ -307,7 +322,7 @@ $dataEndRow = $currentRow - 1;
 $currentRow++;
 $sheet->setCellValue('A' . $currentRow, 'TOTAL');
 $sheet->mergeCells('A' . $currentRow . ':H' . $currentRow);
-$sheet->setCellValue('I' . $currentRow, '=SUM(I' . $dataStartRow . ':I' . $dataEndRow . ')');
+$sheet->setCellValueExplicit('I' . $currentRow, '=SUM(I' . $dataStartRow . ':I' . $dataEndRow . ')', DataType::TYPE_FORMULA);
 
 $sheet->getStyle('A' . $currentRow . ':J' . $currentRow)->applyFromArray([
     'font' => [

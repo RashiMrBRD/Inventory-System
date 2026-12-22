@@ -4,6 +4,7 @@ namespace App\Service;
 
 use PDO;
 use Exception;
+use App\Security\FontSecurity;
 
 /**
  * FontService
@@ -92,6 +93,15 @@ class FontService
     public function uploadFont(array $file, string $fontName, string $fontFamily, string $category = 'sans-serif', int $userId = null): array
     {
         try {
+            $metadata = FontSecurity::validateMetadata($fontName, $fontFamily, $category);
+            if (!$metadata['valid']) {
+                return ['success' => false, 'message' => $metadata['error']];
+            }
+
+            $fontName = $metadata['font_name'];
+            $fontFamily = $metadata['font_family'];
+            $category = $metadata['font_category'];
+
             // Validate file
             $validation = $this->validateFontFile($file);
             if (!$validation['valid']) {
@@ -123,6 +133,8 @@ class FontService
                 'file_path' => $relativePath,
                 'file_format' => $fileExtension,
                 'file_size' => filesize($filePath),
+                'font_weight' => $metadata['font_weight'],
+                'font_style' => $metadata['font_style'],
                 'uploaded_by' => $userId
             ];
             
@@ -180,6 +192,10 @@ class FontService
         
         if (!in_array($mimeType, $allowedMimes)) {
             return ['valid' => false, 'error' => 'Invalid file type'];
+        }
+
+        if (!FontSecurity::validateFontFileContents($file['tmp_name'], $extension)) {
+            return ['valid' => false, 'error' => 'File contents do not match the selected font format'];
         }
 
         return ['valid' => true];
@@ -348,10 +364,12 @@ class FontService
                 return false;
             }
 
-            // Delete file
-            $fullPath = __DIR__ . '/../../public/' . $font['file_path'];
-            if (file_exists($fullPath)) {
-                unlink($fullPath);
+            // Delete file only when the stored path resolves inside the custom-font directory
+            $fullPath = __DIR__ . '/../../public/' . ltrim((string)$font['file_path'], '/');
+            $realPath = realpath($fullPath);
+            $uploadRoot = realpath($this->uploadDir);
+            if ($realPath !== false && $uploadRoot !== false && str_starts_with($realPath, $uploadRoot . DIRECTORY_SEPARATOR)) {
+                unlink($realPath);
             }
 
             // Delete from storage
@@ -385,29 +403,47 @@ class FontService
         $css = "/**\n * Custom Fonts - Auto-generated\n * Do not edit manually\n */\n\n";
 
         foreach ($fonts as $font) {
+            $metadata = FontSecurity::validateMetadata(
+                (string)($font['font_name'] ?? ''),
+                (string)($font['font_family'] ?? ''),
+                (string)($font['font_category'] ?? 'sans-serif'),
+                (string)($font['font_weight'] ?? '400'),
+                (string)($font['font_style'] ?? 'normal')
+            );
+
+            if (!$metadata['valid']) {
+                continue;
+            }
+
+            $fontFamily = $metadata['font_family'];
+            $fileFormat = strtolower((string)($font['file_format'] ?? ''));
+            if (!in_array($fileFormat, $this->allowedFormats, true)) {
+                continue;
+            }
+
             $css .= "@font-face {\n";
-            $css .= "  font-family: '{$font['font_family']}';\n";
-            $css .= "  src: url('../fonts/custom/" . basename($font['file_path']) . "')";
+            $css .= "  font-family: '{$fontFamily}';\n";
+            $css .= "  src: url('../fonts/custom/" . basename((string)$font['file_path']) . "')";
             
             // Add format hint
-            $format = $font['file_format'];
+            $format = $fileFormat;
             if ($format === 'ttf') $format = 'truetype';
             if ($format === 'otf') $format = 'opentype';
             $css .= " format('{$format}');\n";
             
-            $css .= "  font-weight: {$font['font_weight']};\n";
-            $css .= "  font-style: {$font['font_style']};\n";
+            $css .= "  font-weight: {$metadata['font_weight']};\n";
+            $css .= "  font-style: {$metadata['font_style']};\n";
             $css .= "  font-display: swap;\n";
             $css .= "}\n\n";
 
             // Add CSS custom property
-            $varName = '--font-family-' . $this->sanitizeFileName($font['font_family']);
+            $varName = '--font-family-' . $this->sanitizeFileName($fontFamily);
             $css .= ":root {\n";
-            $css .= "  {$varName}: '{$font['font_family']}', sans-serif;\n";
+            $css .= "  {$varName}: '{$fontFamily}', sans-serif;\n";
             $css .= "}\n\n";
 
             // Add body selector
-            $dataAttr = $this->sanitizeFileName($font['font_family']);
+            $dataAttr = $this->sanitizeFileName($fontFamily);
             $css .= "body[data-font=\"{$dataAttr}\"] {\n";
             $css .= "  font-family: var({$varName});\n";
             $css .= "}\n\n";

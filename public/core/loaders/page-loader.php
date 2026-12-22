@@ -51,7 +51,7 @@ if (!isHostAllowed($host, $appConfig['security']['access_control'])) {
 }
 
 $hostOnly = parse_url('http://' . $host, PHP_URL_HOST) ?: $host;
-$isDemoDomain = (strpos($hostOnly, $appConfig['security']['access_control']['demo_domain']) === 0);
+$isDemoDomain = (bool)($appConfig['security']['demo_mode'] ?? false);
 
 // Get variables from URL parameters
 $error = $_GET['error'] ?? '';
@@ -64,35 +64,50 @@ $allowInvitations = $appConfig['security']['allow_invitations'] ?? false;
 // Get CSRF token from cookie
 $csrfToken = $_COOKIE['csrf_token'] ?? '';
 
-// Escape variables for JavaScript
-$errorJs = addslashes(htmlspecialchars($error));
-$csrfTokenJs = addslashes(htmlspecialchars($csrfToken));
+// Serialize values as JavaScript string literals. The page loader emits executable JS.
+$errorJs = json_encode((string)$error, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+$csrfTokenJs = json_encode((string)$csrfToken, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 
 // The stealth loading JavaScript (will be encrypted)
-$jsCode = "(function(){'use strict';console.log('[Page-Loader] Starting...');var isFirstRun=" . ($isFirstRun ? 'true' : 'false') . ";var isDemoDomain=" . ($isDemoDomain ? 'true' : 'false') . ";var allowRegistration=" . ($allowRegistration ? 'true' : 'false') . ";var allowInvitations=" . ($allowInvitations ? 'true' : 'false') . ";var csrfToken='" . $csrfTokenJs . "';if(typeof window.debugLog==='function'){window.debugLog('[Page-Loader] allowRegistration:',allowRegistration);}if(typeof window.debugLog==='function'){window.debugLog('[Page-Loader] allowInvitations:',allowInvitations);}var error='" . $errorJs . "';var loadTimeout=null;function preloadResources(){console.log('[Page-Loader] preloadResources called');var resources=[{type:'css',url:'css-loader?files=core.css,components.css,utilities.css,login-page.css'},{type:'css',url:'font-loader'}];var loaded=0;var total=resources.length;console.log('[Page-Loader] Loading',total,'resources');function checkLoaded(){loaded++;console.log('[Page-Loader] Resource loaded',loaded,'of',total);if(loaded===total){console.log('[Page-Loader] All resources loaded, calling createPage');createPage();}}resources.forEach(function(resource){if(resource.type==='css'){var link=document.createElement('link');link.rel='preload';link.as='style';link.href=resource.url;link.onload=function(){var styleLink=document.createElement('link');styleLink.rel='stylesheet';styleLink.href=resource.url;document.head.appendChild(styleLink);console.log('[Page-Loader] CSS loaded:',resource.url);checkLoaded();};link.onerror=function(){console.error('[Page-Loader] Failed to load:',resource.url);checkLoaded();};document.head.appendChild(link);}});loadTimeout=setTimeout(function(){console.warn('[Page-Loader] CSS loading timeout, showing page anyway');createPage();},5000);}function createPage(){console.log('[Page-Loader] createPage called');if(loadTimeout)clearTimeout(loadTimeout);console.log('[Page-Loader] Setting visibility to visible');document.documentElement.style.visibility='visible';}preloadResources();})();";
+$jsCode = "(function(){'use strict';console.log('[Page-Loader] Starting...');var isFirstRun=" . ($isFirstRun ? 'true' : 'false') . ";var isDemoDomain=" . ($isDemoDomain ? 'true' : 'false') . ";var allowRegistration=" . ($allowRegistration ? 'true' : 'false') . ";var allowInvitations=" . ($allowInvitations ? 'true' : 'false') . ";var csrfToken=" . $csrfTokenJs . ";if(typeof window.debugLog==='function'){window.debugLog('[Page-Loader] allowRegistration:',allowRegistration);}if(typeof window.debugLog==='function'){window.debugLog('[Page-Loader] allowInvitations:',allowInvitations);}var error=" . $errorJs . ";var loadTimeout=null;function preloadResources(){console.log('[Page-Loader] preloadResources called');var resources=[{type:'css',url:'css-loader?files=core.css,components.css,utilities.css,login-page.css'},{type:'css',url:'font-loader'}];var loaded=0;var total=resources.length;console.log('[Page-Loader] Loading',total,'resources');function checkLoaded(){loaded++;console.log('[Page-Loader] Resource loaded',loaded,'of',total);if(loaded===total){console.log('[Page-Loader] All resources loaded, calling createPage');createPage();}}resources.forEach(function(resource){if(resource.type==='css'){var link=document.createElement('link');link.rel='preload';link.as='style';link.href=resource.url;link.onload=function(){var styleLink=document.createElement('link');styleLink.rel='stylesheet';styleLink.href=resource.url;document.head.appendChild(styleLink);console.log('[Page-Loader] CSS loaded:',resource.url);checkLoaded();};link.onerror=function(){console.error('[Page-Loader] Failed to load:',resource.url);checkLoaded();};document.head.appendChild(link);}});loadTimeout=setTimeout(function(){console.warn('[Page-Loader] CSS loading timeout, showing page anyway');createPage();},5000);}function createPage(){console.log('[Page-Loader] createPage called');if(loadTimeout)clearTimeout(loadTimeout);console.log('[Page-Loader] Setting visibility to visible');document.documentElement.style.visibility='visible';}preloadResources();})();";
 
-// XOR encryption function
-function xorEncrypt($data, $key) {
-    $result = '';
-    for ($i = 0; $i < strlen($data); $i++) {
-        $result .= chr(ord($data[$i]) ^ ord($key[$i % strlen($key)]));
-    }
-    return base64_encode($result);
+// Inject CSRF tokens into dynamically created POST forms without dynamic JavaScript evaluation.
+$csrfInjectionCode = <<<'JS'
+(function(){
+'use strict';
+function readCookie(name){
+var parts=('; '+document.cookie).split('; '+name+'=');
+return parts.length===2?parts.pop().split(';').shift():'';
 }
+function injectCsrfFields(){
+try{
+var token=readCookie('csrf_token');
+if(!token){return;}
+var forms=document.getElementsByTagName('form');
+for(var i=0;i<forms.length;i++){
+var form=forms[i];
+var method=(form.getAttribute('method')||form.method||'').toString().toUpperCase();
+if(method!=='POST'||form.querySelector('input[name="csrf_token"]')){continue;}
+var input=document.createElement('input');
+input.type='hidden';
+input.name='csrf_token';
+input.value=token;
+form.insertBefore(input,form.firstChild);
+}
+}catch(error){console.error('CSRF form injection failed');}
+}
+injectCsrfFields();
+if(typeof MutationObserver!=='undefined'){
+var observer=new MutationObserver(injectCsrfFields);
+observer.observe(document.documentElement||document.body,{childList:true,subtree:true});
+setTimeout(function(){try{observer.disconnect();}catch(error){}},5000);
+}
+})();
+JS;
 
-// Encryption key
-$encryptionKey = 'InventoryManagement2025Secure';
-
-// Encrypt the JavaScript code
-$encryptedCode = xorEncrypt($jsCode, $encryptionKey);
-
-// Generate the decryptor and execution code
-$decryptorCode = "(function(){var k='InventoryManagement2025Secure';var d='{$encryptedCode}';function b64(e){return atob(e).split('').map(function(c){return c.charCodeAt(0)});}function xor(e,k){var r='';for(var i=0;i<e.length;i++){r+=String.fromCharCode(e[i]^k.charCodeAt(i%k.length));}return r;}function c(n){var p=('; '+document.cookie).split('; '+n+'=');if(p.length===2){return p.pop().split(';').shift();}return '';}function inject(){try{var t=c('csrf_token');if(!t){return;}var fs=document.getElementsByTagName('form');for(var i=0;i<fs.length;i++){var f=fs[i];var m=(f.getAttribute('method')||f.method||'').toString().toUpperCase();if(m!=='POST'){continue;}if(f.querySelector('input[name=csrf_token]')){continue;}var inp=document.createElement('input');inp.type='hidden';inp.name='csrf_token';inp.value=t;f.insertBefore(inp,f.firstChild);}}catch(e){}}try{var dec=xor(b64(d),k);eval(dec);inject();if(typeof MutationObserver!=='undefined'){var o=new MutationObserver(function(){inject();});o.observe(document.documentElement||document.body,{childList:true,subtree:true});setTimeout(function(){try{o.disconnect();}catch(e){}},5000);}else{var n=0;var iv=setInterval(function(){inject();n++;if(n>50){clearInterval(iv);}},100);}}catch(e){console.error('Page loading failed');}})();";
-
-// Compress and output
 header('Content-Type: application/javascript; charset=utf-8');
 header('Cache-Control: no-cache, no-store, must-revalidate');
 header('Pragma: no-cache');
 header('Expires: 0');
-echo $decryptorCode;
+echo $jsCode . "\n" . $csrfInjectionCode;
 ?>

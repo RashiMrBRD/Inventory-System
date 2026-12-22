@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Helper\ClientIpHelper;
 use MongoDB\Client;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
@@ -49,128 +50,29 @@ class SessionService
      */
     private function getUserIP(): string
     {
-        $ip = '';
-        
-        // Try to get IP from various headers
-        if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-            $ip = $_SERVER['HTTP_CLIENT_IP'];
-        } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $ip = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0];
-        } else {
-            $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-        }
-        
-        // If localhost IP detected, try to get public IP
-        if ($ip === '127.0.0.1' || $ip === '::1' || strpos($ip, '192.168.') === 0 || strpos($ip, '10.') === 0) {
-            $publicIP = $this->getPublicIP();
-            if ($publicIP) {
-                return $publicIP . ' (via localhost)';
-            }
-        }
+        $appConfig = require __DIR__ . '/../../config/app.php';
+        $ip = ClientIpHelper::resolve($_SERVER, $appConfig['security']['trusted_proxies'] ?? []);
         
         return $ip;
     }
     
     /**
-     * Get public IP address for localhost development
-     */
-    private function getPublicIP(): ?string
-    {
-        try {
-            $services = [
-                'https://api.ipify.org',
-                'https://icanhazip.com',
-                'https://ipinfo.io/ip',
-                'https://ifconfig.me/ip'
-            ];
-            
-            $context = stream_context_create([
-                'http' => [
-                    'timeout' => 2,
-                    'user_agent' => 'PHP-Session-Tracker/1.0'
-                ]
-            ]);
-            
-            foreach ($services as $service) {
-                $publicIP = @file_get_contents($service, false, $context);
-                if ($publicIP !== false) {
-                    $publicIP = trim($publicIP);
-                    // Validate IP format
-                    if (filter_var($publicIP, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-                        return $publicIP;
-                    }
-                }
-            }
-        } catch (\Exception $e) {
-            // If all services fail, return null
-        }
-        
-        return null;
-    }
-
-    /**
-     * Get location from IP address using ip-api.com (free, no key required)
+     * Get coarse location metadata without sending user IP addresses to third-party services
      */
     private function getLocationFromIP(string $ip): array
     {
-        // Extract actual IP if it contains "(via localhost)"
-        $actualIP = $ip;
-        if (strpos($ip, ' (via localhost)') !== false) {
-            $actualIP = str_replace(' (via localhost)', '', $ip);
-        }
-        
-        // Check if it's still a localhost/private IP after extraction
-        $isLocalhost = ($actualIP === '127.0.0.1' || $actualIP === '::1' || 
-                       strpos($actualIP, '192.168.') === 0 || strpos($actualIP, '10.') === 0);
-        
-        // If localhost and couldn't get public IP, return default
-        if ($isLocalhost) {
+        $isPublicIp = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+
+        if (!$isPublicIp) {
             return [
                 'country' => 'Local',
                 'city' => 'Localhost',
-                'region' => 'Development',
-                'latitude' => 14.5995,  // Default to Manila
-                'longitude' => 120.9842,
-                'timezone' => 'Asia/Manila',
-                'isp' => 'Local Network'
+                'region' => 'Private network',
+                'latitude' => 0,
+                'longitude' => 0,
+                'timezone' => 'UTC',
+                'isp' => 'Private Network'
             ];
-        }
-        
-        // Use the actual public IP for geolocation
-        $ip = $actualIP;
-
-        try {
-            $url = "http://ip-api.com/json/{$ip}?fields=status,message,country,countryCode,region,regionName,city,lat,lon,timezone,isp,query";
-            
-            $context = stream_context_create([
-                'http' => [
-                    'timeout' => 3,
-                    'user_agent' => 'PHP-Session-Tracker/1.0'
-                ]
-            ]);
-            
-            $response = @file_get_contents($url, false, $context);
-            
-            if ($response === false) {
-                throw new \Exception('Failed to fetch geolocation data');
-            }
-            
-            $data = json_decode($response, true);
-            
-            if ($data && $data['status'] === 'success') {
-                return [
-                    'country' => $data['country'] ?? 'Unknown',
-                    'country_code' => $data['countryCode'] ?? '',
-                    'city' => $data['city'] ?? 'Unknown',
-                    'region' => $data['regionName'] ?? '',
-                    'latitude' => $data['lat'] ?? 0,
-                    'longitude' => $data['lon'] ?? 0,
-                    'timezone' => $data['timezone'] ?? 'UTC',
-                    'isp' => $data['isp'] ?? 'Unknown'
-                ];
-            }
-        } catch (\Exception $e) {
-            // Fallback to default location
         }
 
         return [
@@ -290,6 +192,27 @@ class SessionService
             );
             
             return $result->getModifiedCount() > 0;
+        } catch (\Exception $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Whether the server-side session record is still active for this user.
+     * This record is the revocation authority for terminating other sessions.
+     */
+    public function isSessionActive(string $sessionId, string $userId): bool
+    {
+        if ($sessionId === '' || $userId === '') {
+            return false;
+        }
+
+        try {
+            return $this->sessionsCollection->countDocuments([
+                'session_id' => $sessionId,
+                'user_id' => $userId,
+                'is_active' => true,
+            ], ['limit' => 1]) > 0;
         } catch (\Exception $e) {
             return false;
         }

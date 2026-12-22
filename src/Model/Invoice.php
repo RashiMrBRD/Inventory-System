@@ -3,6 +3,8 @@
 namespace App\Model;
 
 use App\Service\DatabaseService;
+use App\Service\DocumentSequenceService;
+use App\Security\TenantScope;
 use MongoDB\Collection;
 
 /**
@@ -35,17 +37,13 @@ class Invoice
         $user = (new User())->findById($userId);
         $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
 
-        // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
 
         $options = array_merge([
             'sort' => ['date' => -1],
             'limit' => 200
         ], $options);
 
-        $cursor = $this->collection->find($filter, $options);
+        $cursor = $this->collection->find(TenantScope::scopedFilter($filter), $options);
         $items = [];
         foreach ($cursor as $doc) {
             $items[] = (array)$doc;
@@ -83,12 +81,8 @@ class Invoice
             ]
         ];
 
-        // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
 
-        $items = $this->collection->find($filter)->toArray();
+        $items = $this->collection->find(TenantScope::scopedFilter($filter))->toArray();
 
         return array_map(function($item) {
             return (array)$item;
@@ -100,39 +94,8 @@ class Invoice
      */
     public function generateInvoiceNumber(): string
     {
-        try {
-            // Get current user ID from session
-            $userId = $_SESSION['user_id'] ?? null;
-            if (!$userId) {
-                throw new \Exception("User not authenticated");
-            }
-
-            $year = date('Y');
-            $month = date('m');
-
-            error_log("DEBUG: Generating invoice number for year: $year, month: $month");
-
-            // Get the count of invoices for this month and user
-            $monthlyCount = $this->collection->countDocuments([
-                'invoice_number' => ['$regex' => "^INV-{$year}{$month}"],
-                'user_id' => $userId
-            ]);
-
-            error_log("DEBUG: Found $monthlyCount existing invoices for this month");
-
-            // Generate sequential number (starting from 1)
-            $sequence = $monthlyCount + 1;
-            $sequencePadded = str_pad($sequence, 3, '0', STR_PAD_LEFT);
-
-            $invoiceNumber = "INV-{$year}{$month}-{$sequencePadded}";
-            error_log("DEBUG: Generated invoice number: $invoiceNumber");
-
-            return $invoiceNumber;
-        } catch (\Exception $e) {
-            error_log("ERROR: Failed to generate invoice number: " . $e->getMessage());
-            // Fallback to timestamp-based number if there's an error
-            return "INV-" . date('Ym') . "-" . str_pad(rand(1, 999), 3, '0', STR_PAD_LEFT);
-        }
+        $prefix = 'INV-' . date('Ym') . '-';
+        return (new DocumentSequenceService())->nextFormatted($this->collection, 'invoice_number', $prefix, 3);
     }
 
     /**
@@ -150,7 +113,10 @@ class Invoice
             error_log("DEBUG: Invoice create called with data: " . json_encode($data));
 
             // Add timestamps and defaults
-            $data['user_id'] = $userId;
+            $data = TenantScope::stampDocument($data);
+            if (!isset($data['invoice_number']) || trim((string)$data['invoice_number']) === '') {
+                $data['invoice_number'] = $this->generateInvoiceNumber();
+            }
             $data['created_at'] = date('Y-m-d H:i:s');
             $data['updated_at'] = date('Y-m-d H:i:s');
             $data['status'] = $data['status'] ?? 'draft';
@@ -179,10 +145,13 @@ class Invoice
      */
     public function update(string $id, array $data): bool
     {
+        TenantScope::assertCanWrite();
+
+        unset($data['_id'], $data['user_id'], $data['tenant_id']);
         $data['updated_at'] = date('Y-m-d H:i:s');
         
         $result = $this->collection->updateOne(
-            ['_id' => new \MongoDB\BSON\ObjectId($id)],
+            TenantScope::scopedIdFilter($id),
             ['$set' => $data]
         );
         
@@ -194,8 +163,10 @@ class Invoice
      */
     public function delete(string $id): bool
     {
+        TenantScope::assertCanWrite();
+
         $result = $this->collection->deleteOne(
-            ['_id' => new \MongoDB\BSON\ObjectId($id)]
+            TenantScope::scopedIdFilter($id)
         );
         
         return $result->getDeletedCount() > 0;
@@ -207,7 +178,7 @@ class Invoice
     public function getById(string $id): ?array
     {
         $invoice = $this->collection->findOne(
-            ['_id' => new \MongoDB\BSON\ObjectId($id)]
+            TenantScope::scopedIdFilter($id)
         );
         
         return $invoice ? (array)$invoice : null;
@@ -237,13 +208,9 @@ class Invoice
             $user = (new User())->findById($userId);
             $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
 
-            // Add user_id filter for non-admin users
-            if (!$isAdmin) {
-                $filter['user_id'] = $userId;
-            }
 
             $pipeline = [
-                ['$match' => $filter],
+                ['$match' => TenantScope::scopedFilter($filter)],
                 ['$group' => [
                     '_id' => null,
                     'total' => ['$sum' => ['$toDouble' => '$total']],
@@ -289,16 +256,12 @@ class Invoice
         $user = (new User())->findById($userId);
         $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
 
-        // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
 
         $page = max(1, $page);
         $perPage = max(1, min(100, $perPage));
         $skip = ($page - 1) * $perPage;
 
-        $totalCount = $this->collection->countDocuments($filter);
+        $totalCount = $this->collection->countDocuments(TenantScope::scopedFilter($filter));
 
         $options = [
             'sort' => $sort,
@@ -306,7 +269,7 @@ class Invoice
             'limit' => $perPage
         ];
 
-        $cursor = $this->collection->find($filter, $options);
+        $cursor = $this->collection->find(TenantScope::scopedFilter($filter), $options);
         $items = [];
         foreach ($cursor as $doc) {
             $items[] = (array)$doc;
@@ -333,15 +296,11 @@ class Invoice
             return $this->emptyDashboardResult();
         }
 
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-        $baseFilter = $isAdmin ? [] : ['user_id' => $userId];
+        $baseFilter = TenantScope::scopedFilter();
 
         // Single aggregation for all invoice stats
         $pipeline = [];
-        if (!empty($baseFilter)) {
-            $pipeline[] = ['$match' => $baseFilter];
-        }
+        $pipeline[] = ['$match' => $baseFilter];
         $pipeline[] = ['$group' => [
             '_id' => null,
             'total_revenue' => ['$sum' => ['$toDouble' => '$total']],
@@ -368,9 +327,7 @@ class Invoice
         $periodFilter['date'] = ['$gte' => $start];
 
         $periodPipeline = [];
-        if (!empty($periodFilter)) {
-            $periodPipeline[] = ['$match' => $periodFilter];
-        }
+        $periodPipeline[] = ['$match' => $periodFilter];
         $periodPipeline[] = ['$group' => [
             '_id' => null,
             'revenue' => ['$sum' => ['$toDouble' => '$total']]
@@ -388,9 +345,7 @@ class Invoice
         $prevFilter['date'] = ['$gte' => $prevStart, '$lt' => $prevEnd];
 
         $prevPipeline = [];
-        if (!empty($prevFilter)) {
-            $prevPipeline[] = ['$match' => $prevFilter];
-        }
+        $prevPipeline[] = ['$match' => $prevFilter];
         $prevPipeline[] = ['$group' => [
             '_id' => null,
             'revenue' => ['$sum' => ['$toDouble' => '$total']],

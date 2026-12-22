@@ -9,6 +9,10 @@ error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED & ~E_NOTICE & ~E_STRI
 ini_set('display_errors', '0');
 ini_set('display_startup_errors', '0');
 
+// Load environment variables before early loader routes; those routes do not use Composer.
+require_once __DIR__ . '/../src/Support/EnvLoader.php';
+\App\Support\EnvLoader::loadFile(dirname(__DIR__) . '/.env');
+
 $uri = urldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '/');
 $route = trim($uri, '/');
 $route = preg_replace('/\.php$/i', '', $route);

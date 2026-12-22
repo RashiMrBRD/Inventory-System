@@ -31,6 +31,28 @@ class CsrfHelper
         return hash_equals($expected, $token);
     }
 
+    public static function isUnsafeMethod(string $method): bool
+    {
+        return in_array(strtoupper($method), ['POST', 'PUT', 'PATCH', 'DELETE'], true);
+    }
+
+    /**
+     * Validate a token supplied through a POST field or a same-origin AJAX header.
+     */
+    public static function validateRequest(string $sessionKey = self::DEFAULT_SESSION_KEY): bool
+    {
+        $token = $_POST['csrf_token']
+            ?? $_SERVER['HTTP_X_CSRF_TOKEN']
+            ?? $_SERVER['HTTP_X_CSRFTOKEN']
+            ?? null;
+
+        if (!is_string($token)) {
+            return false;
+        }
+
+        return self::validate($token, $sessionKey);
+    }
+
     public static function rotate(string $sessionKey = self::DEFAULT_SESSION_KEY): string
     {
         SessionHelper::start();
@@ -52,7 +74,8 @@ class CsrfHelper
     {
         $token = $token ?? self::getToken();
 
-        $isSecure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
+        $appConfig = require dirname(__DIR__, 2) . '/config/app.php';
+        $isSecure = SessionHelper::isSecureRequest() || (bool)($appConfig['session']['cookie_secure'] ?? false);
 
         setcookie($cookieName, $token, [
             'expires' => 0,

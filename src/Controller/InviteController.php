@@ -45,28 +45,21 @@ class InviteController
                 ];
             }
 
-            // Check if user can invite (admin or user role only)
+            // Invitation is a tenant membership operation and is restricted to administrators.
             $inviterRole = $inviter['role'] ?? 'user';
-            if (!in_array($inviterRole, ['admin', 'user'])) {
+            $isTenantAdmin = $inviterRole === 'admin' || ($inviter['access_level'] ?? 'user') === 'admin';
+            if (!$isTenantAdmin) {
                 return [
                     'success' => false,
-                    'message' => 'Only Admin and User roles can create invite links'
+                    'message' => 'Only tenant administrators can create invite links'
                 ];
             }
 
             // Validate role to assign
-            $allowedRoles = ['user', 'manager', 'viewer'];
+            $allowedRoles = ['admin', 'manager', 'user', 'viewer'];
             $role = $data['role'] ?? 'user';
             if (!in_array($role, $allowedRoles)) {
                 $role = 'user';
-            }
-
-            // Admin can invite any role, User can only invite users
-            if ($inviterRole === 'user' && $role !== 'user') {
-                return [
-                    'success' => false,
-                    'message' => 'Users can only invite others with User role'
-                ];
             }
 
             // Prepare invite data
@@ -75,6 +68,7 @@ class InviteController
                 'inviter_name' => $inviter['full_name'] ?? $inviter['username'] ?? '',
                 'inviter_email' => $inviter['email'] ?? '',
                 'team_id' => $data['team_id'] ?? null,
+                'tenant_id' => (string)($inviter['tenant_id'] ?? $inviter['_id']),
                 'role' => $role,
                 'email' => $data['email'] ?? null,
                 'max_uses' => (int)($data['max_uses'] ?? 1),

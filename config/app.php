@@ -56,11 +56,6 @@ if (!function_exists('isHostAllowed')) {
     function isHostAllowed($host, $config) {
         $hostOnly = parse_url('http://' . $host, PHP_URL_HOST) ?: $host;
 
-        // Check if it's the demo domain
-        if (strpos($hostOnly, $config['demo_domain']) === 0) {
-            return true;
-        }
-
         // Check if it's in allowed hosts list
         if (in_array($hostOnly, $config['allowed_hosts'], true)) {
             return true;
@@ -75,9 +70,42 @@ if (!function_exists('isHostAllowed')) {
     }
 }
 
+$csvEnv = static function (string $name): array {
+    return array_values(array_filter(array_map('trim', explode(',', (string)(getenv($name) ?: '')))));
+};
+
+$appSettingsFile = dirname(__DIR__) . '/var/app-settings.json';
+$appSettings = [];
+if (is_file($appSettingsFile)) {
+    $decodedSettings = json_decode((string)file_get_contents($appSettingsFile), true);
+    if (is_array($decodedSettings)) {
+        $appSettings = $decodedSettings;
+    }
+}
+
+$appSettingBool = static function (string $key, bool $default) use ($appSettings): bool {
+    return array_key_exists($key, $appSettings) ? (bool)$appSettings[$key] : $default;
+};
+
+$envBool = static function (string $name, bool $default): bool {
+    $value = getenv($name);
+    if ($value === false || $value === '') {
+        return $default;
+    }
+    return filter_var($value, FILTER_VALIDATE_BOOLEAN);
+};
+
+$appDomain = trim((string)(getenv('APP_DOMAIN') ?: ''));
+$trustedHosts = $csvEnv('TRUSTED_HOSTS');
+foreach (['localhost', '127.0.0.1', '::1', $appDomain] as $defaultHost) {
+    if ($defaultHost !== '' && !in_array($defaultHost, $trustedHosts, true)) {
+        $trustedHosts[] = $defaultHost;
+    }
+}
+
 return [
     'app_name' => 'Inventory Management System',
-    'app_version' => '0.4.4',
+    'app_version' => '0.5.0',
     'environment' => getenv('APP_ENV') ?: 'development',
     'debug' => getenv('APP_DEBUG') === 'true',
     'timezone' => 'UTC',
@@ -90,13 +118,9 @@ return [
     ],
     
     'cors' => [
-        'allowed_origins' => [
-            'https://demo.rashlink.eu.org',
-            'https://live.rashlink.eu.org',
-            'http://localhost'
-        ],
-        'allowed_methods' => ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-        'allowed_headers' => ['Content-Type', 'Authorization', 'X-Requested-With']
+        'allowed_origins' => $csvEnv('CORS_ALLOWED_ORIGINS'),
+        'allowed_methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+        'allowed_headers' => ['Content-Type', 'Authorization', 'X-Requested-With', 'X-CSRF-Token', 'X-Auth-Form-Request']
     ],
     
     'api' => [
@@ -110,35 +134,17 @@ return [
 
     // Network security / proxy awareness
     'security' => [
-        'trusted_proxies' => [
-            '172.24.0.0/16',
-            '192.168.123.0/24',
-            '192.168.100.0/24'
-        ],
-        'trusted_hosts' => [
-            'demo.rashlink.eu.org',
-            'live.rashlink.eu.org',
-            'localhost',
-            '192.168.123.10'
-        ],
-        'allow_registration' => true, // Allow new user registration
-        'allow_invitations' => false, // Allow invitation-based registration
+        'trusted_proxies' => $csvEnv('TRUSTED_PROXIES'),
+        'trusted_hosts' => $trustedHosts,
+        'demo_mode' => $envBool('APP_DEMO_MODE', false),
+        'allow_registration' => $appSettingBool('allow_registration', $envBool('ALLOW_REGISTRATION', false)),
+        'allow_invitations' => $appSettingBool('allow_invitations', $envBool('ALLOW_INVITATIONS', true)),
 
-        // Access control for page-loader and other sensitive endpoints
+        // Access control for loader endpoints. Private ranges are not trusted
+        // implicitly; deployments must opt in through PRIVATE_HOST_RANGES.
         'access_control' => [
-            'demo_domain' => 'demo.rashlink.eu.org',
-            'allowed_hosts' => [
-                'demo.rashlink.eu.org',
-                'live.rashlink.eu.org',
-                'localhost',
-                '127.0.0.1',
-                '::1'
-            ],
-            'private_ip_ranges' => [
-                '10.0.0.0/8',
-                '172.16.0.0/12',
-                '192.168.0.0/16'
-            ]
+            'allowed_hosts' => $trustedHosts,
+            'private_ip_ranges' => $csvEnv('PRIVATE_HOST_RANGES')
         ]
     ],
     
@@ -157,7 +163,7 @@ return [
 
     // Asset proxy configuration
     'assets' => [
-        // Prefer environment; fallback is dev-only. Set ASSET_SIGNING_KEY in production.
-        'signing_key' => getenv('ASSET_SIGNING_KEY') ?: 'change-me-dev-key'
+        // ASSET_SIGNING_KEY is required and must contain at least 32 characters.
+        'signing_key' => getenv('ASSET_SIGNING_KEY') ?: null
     ]
 ];

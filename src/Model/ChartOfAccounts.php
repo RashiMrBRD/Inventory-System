@@ -3,6 +3,7 @@
 namespace App\Model;
 
 use App\Service\DatabaseService;
+use App\Security\TenantScope;
 use MongoDB\BSON\ObjectId;
 use MongoDB\Collection;
 
@@ -55,11 +56,20 @@ class ChartOfAccounts
                 }
             }
 
-            // Check if account code already exists
-            $existing = $this->collection->findOne(['account_code' => $accountData['account_code']]);
+            $userId = TenantScope::currentUserId();
+            if ($userId === null) {
+                throw new \Exception("User not authenticated");
+            }
+
+            // Account codes are unique within each tenant's chart of accounts.
+            $existing = $this->collection->findOne(TenantScope::scopedFilter([
+                'account_code' => $accountData['account_code']
+            ]));
             if ($existing) {
                 throw new \Exception("Account code already exists");
             }
+
+            $accountData = TenantScope::stampDocument($accountData);
 
             // Set defaults
             $accountData['is_active'] = $accountData['is_active'] ?? true;
@@ -95,13 +105,9 @@ class ChartOfAccounts
         $currentUser = $user->findById($userId);
         $isAdmin = ($currentUser['access_level'] ?? 'user') === 'admin';
 
-        // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
 
         $options = ['sort' => ['account_code' => 1]];
-        $accounts = $this->collection->find($filter, $options)->toArray();
+        $accounts = $this->collection->find(TenantScope::scopedFilter($filter), $options)->toArray();
 
         return array_map(function($account) {
             return (array)$account;
@@ -139,12 +145,8 @@ class ChartOfAccounts
             ]
         ];
 
-        // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
 
-        $items = $this->collection->find($filter)->toArray();
+        $items = $this->collection->find(TenantScope::scopedFilter($filter))->toArray();
 
         return array_map(function($item) {
             return (array)$item;
@@ -171,7 +173,7 @@ class ChartOfAccounts
     public function getAccount(string $id): ?array
     {
         try {
-            $account = $this->collection->findOne(['_id' => new ObjectId($id)]);
+            $account = $this->collection->findOne(TenantScope::scopedIdFilter($id));
             return $account ? (array)$account : null;
         } catch (\Exception $e) {
             return null;
@@ -186,7 +188,7 @@ class ChartOfAccounts
      */
     public function getAccountByCode(string $code): ?array
     {
-        $account = $this->collection->findOne(['account_code' => $code]);
+        $account = $this->collection->findOne(TenantScope::scopedFilter(['account_code' => $code]));
         return $account ? (array)$account : null;
     }
 
@@ -199,11 +201,14 @@ class ChartOfAccounts
      */
     public function updateAccount(string $id, array $accountData): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
+            unset($accountData['_id'], $accountData['user_id'], $accountData['tenant_id']);
             $accountData['updated_at'] = new \MongoDB\BSON\UTCDateTime();
             
             $result = $this->collection->updateOne(
-                ['_id' => new ObjectId($id)],
+                TenantScope::scopedIdFilter($id),
                 ['$set' => $accountData]
             );
             
@@ -222,9 +227,11 @@ class ChartOfAccounts
      */
     public function updateBalance(string $id, float $amount): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
             $result = $this->collection->updateOne(
-                ['_id' => new ObjectId($id)],
+                TenantScope::scopedIdFilter($id),
                 [
                     '$inc' => ['balance' => $amount],
                     '$set' => ['updated_at' => new \MongoDB\BSON\UTCDateTime()]
@@ -245,6 +252,8 @@ class ChartOfAccounts
      */
     public function deleteAccount(string $id): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
             // Check if account is system account
             $account = $this->getAccount($id);
@@ -254,7 +263,7 @@ class ChartOfAccounts
 
             // Soft delete - mark as inactive
             $result = $this->collection->updateOne(
-                ['_id' => new ObjectId($id)],
+                TenantScope::scopedIdFilter($id),
                 [
                     '$set' => [
                         'is_active' => false,
@@ -306,10 +315,10 @@ class ChartOfAccounts
     {
         $pipeline = [
             [
-                '$match' => [
+                '$match' => TenantScope::scopedFilter([
                     'account_type' => $type,
                     'is_active' => true
-                ]
+                ])
             ],
             [
                 '$group' => [

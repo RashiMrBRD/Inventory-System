@@ -38,6 +38,7 @@ RewriteRule ^ index.php [L,QSA]
     
     # Referrer Policy
     Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; frame-src 'self'; form-action 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://api.qrserver.com https://*.tile.openstreetmap.org; connect-src 'self'; worker-src 'self' blob:"
     
     # Permissions Policy (disable unused browser features using supported directives)
     Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(self)"

@@ -1,11 +1,11 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Record Payment API Endpoint
  * Professional invoicing system with payment tracking
  */
 
 header('Content-Type: application/json');
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\AuthController;
 use App\Model\Invoice;
@@ -17,6 +17,12 @@ $authController = new AuthController();
 if (!$authController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
+}
+
+if (\App\Helper\CsrfHelper::isUnsafeMethod((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) && !\App\Helper\CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
     exit;
 }
 

@@ -2,7 +2,10 @@
 
 namespace App\Controller;
 
+use App\Helper\SessionHelper;
 use App\Model\User;
+use App\Security\PasswordPolicy;
+use App\Security\UploadSecurity;
 use App\Service\SessionService;
 use App\Service\TimezoneDetectionService;
 
@@ -22,10 +25,7 @@ class AuthController
         $this->sessionService = new SessionService();
         $this->timezoneDetection = new TimezoneDetectionService();
         
-        // Start session if not already started
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        SessionHelper::start();
     }
 
     public function hasAnyUser(): bool
@@ -63,10 +63,11 @@ class AuthController
                 ];
             }
 
-            if (strlen($password) < 6) {
+            $passwordPolicy = PasswordPolicy::validate($password);
+            if (!$passwordPolicy['valid']) {
                 return [
                     'success' => false,
-                    'message' => 'Password must be at least 6 characters'
+                    'message' => $passwordPolicy['message']
                 ];
             }
 
@@ -115,6 +116,8 @@ class AuthController
                     'message' => 'Admin account created but could not be loaded'
                 ];
             }
+
+            session_regenerate_id(true);
 
             $_SESSION['user_id'] = (string)$user['_id'];
             $_SESSION['username'] = $user['username'];
@@ -183,6 +186,8 @@ class AuthController
         $user = $this->userModel->verifyCredentials($username, $password);
 
         if ($user) {
+            session_regenerate_id(true);
+
             $_SESSION['user_id'] = (string)$user['_id'];
             $_SESSION['username'] = $user['username'];
 
@@ -254,7 +259,25 @@ class AuthController
      */
     public function isLoggedIn(): bool
     {
-        return isset($_SESSION['user_id']);
+        if (!isset($_SESSION['user_id'])) {
+            return false;
+        }
+
+        if (!$this->checkSessionTimeout()) {
+            return false;
+        }
+
+        $sessionId = session_id();
+        $userId = (string)$_SESSION['user_id'];
+        if (!$this->sessionService->isSessionActive($sessionId, $userId)) {
+            $_SESSION = [];
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_destroy();
+            }
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -323,9 +346,6 @@ class AuthController
             }
             if (isset($data['display_name'])) {
                 $updateData['display_name'] = $data['display_name'];
-            }
-            if (isset($data['role'])) {
-                $updateData['role'] = $data['role'];
             }
             if (isset($data['whatsapp'])) {
                 $updateData['whatsapp'] = $data['whatsapp'];
@@ -412,10 +432,11 @@ class AuthController
             }
 
             // Validate new password
-            if (strlen($newPassword) < 6) {
+            $passwordPolicy = PasswordPolicy::validate($newPassword);
+            if (!$passwordPolicy['valid']) {
                 return [
                     'success' => false,
-                    'message' => 'New password must be at least 6 characters'
+                    'message' => $passwordPolicy['message']
                 ];
             }
 
@@ -461,38 +482,14 @@ class AuthController
                 ];
             }
 
-            // Validate file
-            $allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-            $filename = $file['name'];
-            $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-
-            if (!in_array($ext, $allowed)) {
+            $validation = UploadSecurity::validateImageUpload($file, 5 * 1024 * 1024);
+            if (!$validation['valid']) {
                 return [
                     'success' => false,
-                    'message' => 'Invalid file type. Allowed: JPG, PNG, GIF, WebP'
+                    'message' => $validation['error'] ?? 'Invalid image upload'
                 ];
             }
-
-            // Check file size (max 5MB)
-            if ($file['size'] > 5 * 1024 * 1024) {
-                return [
-                    'success' => false,
-                    'message' => 'File size must be less than 5MB'
-                ];
-            }
-
-            // Validate MIME type
-            $finfo = finfo_open(FILEINFO_MIME_TYPE);
-            $mimeType = finfo_file($finfo, $file['tmp_name']);
-            finfo_close($finfo);
-            
-            $allowedMimes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-            if (!in_array($mimeType, $allowedMimes)) {
-                return [
-                    'success' => false,
-                    'message' => 'Invalid file type detected'
-                ];
-            }
+            $ext = $validation['extension'];
 
             // Create upload directory if it doesn't exist
             $uploadDir = __DIR__ . '/../../public/uploads/profiles/';
@@ -626,7 +623,7 @@ class AuthController
      */
     public function requireLogin(string $redirectUrl = '/login'): void
     {
-        if (!$this->isLoggedIn()) {
+        if (!$this->isLoggedIn() || !$this->checkSessionTimeout()) {
             header("Location: $redirectUrl");
             exit();
         }
@@ -643,10 +640,11 @@ class AuthController
     {
         try {
             // Validate new password
-            if (strlen($newPassword) < 6) {
+            $passwordPolicy = PasswordPolicy::validate($newPassword);
+            if (!$passwordPolicy['valid']) {
                 return [
                     'success' => false,
-                    'message' => 'New password must be at least 6 characters'
+                    'message' => $passwordPolicy['message']
                 ];
             }
 
@@ -680,8 +678,13 @@ class AuthController
      * @param int $timeout Timeout in seconds (default: 7200 = 2 hours)
      * @return bool
      */
-    public function checkSessionTimeout(int $timeout = 7200): bool
+    public function checkSessionTimeout(?int $timeout = null): bool
     {
+        if ($timeout === null) {
+            $appConfig = require __DIR__ . '/../../config/app.php';
+            $timeout = max(60, (int)($appConfig['session']['lifetime'] ?? 120) * 60);
+        }
+
         if (isset($_SESSION['last_activity'])) {
             $elapsed = time() - $_SESSION['last_activity'];
             

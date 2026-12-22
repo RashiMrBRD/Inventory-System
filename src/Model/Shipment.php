@@ -3,6 +3,8 @@
 namespace App\Model;
 
 use App\Service\DatabaseService;
+use App\Service\DocumentSequenceService;
+use App\Security\TenantScope;
 use MongoDB\Collection;
 
 class Shipment
@@ -28,16 +30,12 @@ class Shipment
         $user = (new User())->findById($userId);
         $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
 
-        // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
 
         $options = array_merge([
             'sort' => ['createdAt' => -1],
             'limit' => 500
         ], $options);
-        $cursor = $this->collection->find($filter, $options);
+        $cursor = $this->collection->find(TenantScope::scopedFilter($filter), $options);
         $out = [];
         foreach ($cursor as $doc) { $out[] = (array)$doc; }
         return $out;
@@ -54,7 +52,7 @@ class Shipment
     {
         $regex = new \MongoDB\BSON\Regex($query, 'i');
         
-        $items = $this->collection->find([
+        $items = $this->collection->find(TenantScope::scopedFilter([
             '$or' => [
                 ['shipment_number' => $regex],
                 ['tracking_number' => $regex],
@@ -62,7 +60,7 @@ class Shipment
                 ['destination_address' => $regex],
                 ['status' => $regex]
             ]
-        ])->toArray();
+        ]))->toArray();
         
         return array_map(function($item) {
             return (array)$item;
@@ -77,7 +75,7 @@ class Shipment
             throw new \Exception("User not authenticated");
         }
 
-        $data['user_id'] = $userId;
+        $data = TenantScope::stampDocument($data);
         $data['createdAt'] = new \MongoDB\BSON\UTCDateTime();
         $data['updatedAt'] = new \MongoDB\BSON\UTCDateTime();
 
@@ -94,8 +92,7 @@ class Shipment
     public function findById(string $id): ?array
     {
         try {
-            $objectId = new \MongoDB\BSON\ObjectId($id);
-            $doc = $this->collection->findOne(['_id' => $objectId]);
+            $doc = $this->collection->findOne(TenantScope::scopedIdFilter($id));
             return $doc ? (array)$doc : null;
         } catch (\Exception $e) {
             return null;
@@ -104,30 +101,15 @@ class Shipment
 
     public function generateShipmentNumber(): string
     {
-        $year = date('Y');
-        $prefix = "SHP-{$year}-";
-        
-        // Find the last shipment number for this year
-        $lastShipment = $this->collection->findOne(
-            ['shipment_number' => ['$regex' => "^{$prefix}"]],
-            ['sort' => ['shipment_number' => -1]]
-        );
-        
-        if ($lastShipment && isset($lastShipment['shipment_number'])) {
-            $lastNumber = intval(substr($lastShipment['shipment_number'], -5));
-            $newNumber = $lastNumber + 1;
-        } else {
-            $newNumber = 1;
-        }
-        
-        return $prefix . str_pad($newNumber, 5, '0', STR_PAD_LEFT);
+        $prefix = 'SHP-' . date('Y') . '-';
+        return (new DocumentSequenceService())->nextFormatted($this->collection, 'shipment_number', $prefix, 5);
     }
 
     public function updateStatus(string $id, string $status, string $note = '', string $user = 'system'): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
-            $objectId = new \MongoDB\BSON\ObjectId($id);
-            
             $statusEntry = [
                 'status' => $status,
                 'timestamp' => date('Y-m-d H:i:s'),
@@ -136,7 +118,7 @@ class Shipment
             ];
             
             $result = $this->collection->updateOne(
-                ['_id' => $objectId],
+                TenantScope::scopedIdFilter($id),
                 [
                     '$set' => [
                         'status' => $status,
@@ -154,12 +136,14 @@ class Shipment
 
     public function update(string $id, array $data): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
-            $objectId = new \MongoDB\BSON\ObjectId($id);
+            unset($data['_id'], $data['user_id'], $data['tenant_id']);
             $data['updatedAt'] = new \MongoDB\BSON\UTCDateTime();
             
             $result = $this->collection->updateOne(
-                ['_id' => $objectId],
+                TenantScope::scopedIdFilter($id),
                 ['$set' => $data]
             );
             
@@ -171,10 +155,10 @@ class Shipment
 
     public function delete(string $id): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
-            $objectId = new \MongoDB\BSON\ObjectId($id);
-            
-            $result = $this->collection->deleteOne(['_id' => $objectId]);
+            $result = $this->collection->deleteOne(TenantScope::scopedIdFilter($id));
             
             return $result->getDeletedCount() > 0;
         } catch (\Exception $e) {
@@ -193,15 +177,11 @@ class Shipment
             return ['total_count' => 0, 'in_transit_count' => 0, 'by_status' => []];
         }
 
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-        $baseFilter = $isAdmin ? [] : ['user_id' => $userId];
+        $baseFilter = TenantScope::scopedFilter();
 
         // Single aggregation for shipment stats
         $pipeline = [];
-        if (!empty($baseFilter)) {
-            $pipeline[] = ['$match' => $baseFilter];
-        }
+        $pipeline[] = ['$match' => $baseFilter];
         $pipeline[] = ['$group' => [
             '_id' => null,
             'total_count' => ['$sum' => 1],
@@ -213,9 +193,7 @@ class Shipment
 
         // Shipments by status
         $statusPipeline = [];
-        if (!empty($baseFilter)) {
-            $statusPipeline[] = ['$match' => $baseFilter];
-        }
+        $statusPipeline[] = ['$match' => $baseFilter];
         $statusPipeline[] = ['$group' => ['_id' => '$status', 'count' => ['$sum' => 1]]];
 
         $statusResult = $this->collection->aggregate($statusPipeline)->toArray();

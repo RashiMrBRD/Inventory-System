@@ -36,7 +36,7 @@ $appConfig = require __DIR__ . '/../../../config/app.php';
 
 $host = $_SERVER['HTTP_HOST'] ?? '';
 $hostOnly = parse_url('http://' . $host, PHP_URL_HOST) ?: $host;
-$isDemoDomain = (strpos($hostOnly, $appConfig['security']['access_control']['demo_domain']) === 0);
+$isDemoDomain = (bool)($appConfig['security']['demo_mode'] ?? false);
 
 CsrfHelper::setTokenCookie();
 
@@ -79,18 +79,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     } else {
-        $username = $_POST['username'] ?? '';
-        $password = $_POST['password'] ?? '';
-        
-        $result = $authController->login($username, $password);
-        
-        if ($result['success']) {
-            $newToken = CsrfHelper::rotate();
-            CsrfHelper::setTokenCookie('csrf_token', $newToken);
-            header("Location: /dashboard");
-            exit();
+        $rateLimit = new RateLimitService();
+        $limit = $rateLimit->check('auth.login', null, 10, 10);
+        if (!$limit['allowed']) {
+            if (!headers_sent() && isset($limit['retry_after'])) {
+                header('Retry-After: ' . (int)$limit['retry_after']);
+            }
+            $error = 'Too many login attempts. Please try again later.';
         } else {
-            $error = $result['message'];
+            $username = $_POST['username'] ?? '';
+            $password = $_POST['password'] ?? '';
+
+            $result = $authController->login($username, $password);
+
+            if ($result['success']) {
+                $newToken = CsrfHelper::rotate();
+                CsrfHelper::setTokenCookie('csrf_token', $newToken);
+                header("Location: /dashboard");
+                exit();
+            } else {
+                $error = $result['message'];
+            }
         }
     }
 }

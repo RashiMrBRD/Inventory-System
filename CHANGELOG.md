@@ -1,5 +1,51 @@
 # Changelog
 
+## update 0.5.0 - 12.22.2026
+security hardening release. This version remediates vulnerabilities identified during a security audit of the application and its dependency tree. All changes were validated with a new PHPUnit regression suite (105 tests, 1130 assertions) and `composer audit` reports no known vulnerability advisories for the pinned dependencies.
+
+Authentication and session security:
+- removed the plaintext-password comparison fallback in credential verification. Passwords are now verified exclusively with `password_verify()`.
+- password hashing on create/update no longer uses password length as a hash-detection heuristic; it uses `password_get_info()` instead.
+- session identifiers are regenerated with `session_regenerate_id(true)` on login and registration.
+- the idle session timeout is now actually enforced: authentication checks route through `AuthController::checkSessionTimeout()` instead of raw `$_SESSION` presence checks.
+- added rate limiting to the login endpoint and CSRF token validation on state-changing API endpoints (`X-CSRF-Token` header, see `public/assets/js/csrf-fetch.js`).
+
+API and browser hardening:
+- replaced wildcard and reflected CORS responses with an exact-match origin allowlist configured through `CORS_ALLOWED_ORIGINS` (`App\Helper\CorsHelper`). Credentialed wildcard CORS is no longer emitted.
+- closed stored-XSS paths in journal entries, shipping, invoicing, inventory, and other modules by escaping dynamic values in HTML contexts and JavaScript handler arguments (`App\Helper\HtmlHelper`, `public/assets/js/html-escape.js`).
+- object IDs interpolated into API URLs and CSS selectors are now encoded/escaped; the client-side CSV export neutralizes spreadsheet formula injection.
+- all public API endpoints under `public/api/` now require an authenticated session.
+- added security headers and tightened Apache configuration in `public/.htaccess` and `api/.htaccess`.
+
+Self-update mechanism:
+- removed a hardcoded GitHub token fallback from `public/core/api/check-updates.php`. The token is now read only from the `GITHUB_TOKEN` environment variable. Any token that was committed before this release must be considered compromised and revoked.
+- update downloads are restricted to validated `api.github.com` zipball URLs matching the pinned repository and release version (`App\Service\UpdateSecurity`).
+- ZIP extraction for updates now rejects absolute paths, parent-directory traversal, and archives exceeding entry-count and size limits instead of blindly calling `extractTo()`.
+
+Configuration and deployment:
+- rewrote `scripts/setup_mongodb.php` as a non-destructive, idempotent setup tool. It no longer drops collections, no longer seeds a well-known `admin`/`admin123` account, and no longer falls back to hardcoded root credentials (`admin`/`adminpassword`). Demo inventory rows are inserted only on explicit opt-in (`--demo` or `?demo=1`) and only into an empty inventory collection. The script now runs from the command line because the `scripts/` directory is blocked from web access.
+- fixed the root `.htaccess` directory protection, which previously hardcoded the `/inventory_demo/` deployment prefix and therefore did not protect `src/`, `config/`, `scripts/`, `legacy/`, or `vendor/` in documented installations. Blocking now uses per-directory mod_rewrite matching that works under any deployment prefix, and also covers `tests/`, `database/`, `container/`, and `.git`.
+- sanitized the API documentation example in `api/v1/index.php` so it no longer presents `admin`/`admin123` as login credentials.
+- added a `.gitignore` covering dependencies, real `.env` files, runtime data, and build artifacts.
+- added `config/env.php` / `App\Support\EnvLoader` environment loading with `.env.sample` as the canonical template. Secrets in the sample file use `__GENERATE__` placeholders.
+- removed weak default Docker credentials (`adminpassword`, `inventory_password`, `pass`) from `container/.env.docker`. Both compose files now fail closed: required variables such as `MONGODB_PASSWORD`, `MONGODB_ROOT_PASSWORD`, and `ASSET_SIGNING_KEY` must be set or compose refuses to start.
+- the production compose file binds the web port to `127.0.0.1` by default for reverse-proxy deployment.
+- added `scripts/setup-env.php` (runs after `composer install`) and `scripts/migrate-tenant-scope.php`.
+
+Dependencies and platform:
+- added `composer.lock` for reproducible installs. PHP >= 8.4 is now required.
+- updated dependencies: mongodb/mongodb 2.6.0, phpmailer/phpmailer 7.5.0, phpoffice/phpspreadsheet 5.13.0, dompdf/dompdf 3.1.6, mpdf/mpdf 8.3.2, setasign/fpdi 2.6.12, picqer/php-barcode-generator 3.4.1.
+
+Breaking changes and upgrade notes:
+- PHP 8.4 or newer is required.
+- existing installations must create a `.env` from `.env.sample` and generate unique values for `ASSET_SIGNING_KEY`, `MONGODB_PASSWORD`, `MONGODB_ROOT_PASSWORD`, and the Mongo Express secrets before deploying.
+- Docker deployments must provide the required environment variables; the previous weak defaults no longer exist.
+- if you ever used the self-update feature with the previously committed token, revoke that token in your GitHub account settings.
+
+Known Issues:
+- the security headers cannot yet include a strict Content-Security-Policy without `unsafe-inline` because parts of the UI still rely on inline event handlers and inline scripts. Removing these is a larger refactor tracked separately.
+- TLS protocol versions, HSTS, DMARC, and DNS-level findings are infrastructure concerns that must be fixed in the reverse proxy/hosting layer; they cannot be fixed by this codebase alone.
+
 ## update 0.4.4 - 02.22.2026
 implemented real-time password validation on the registration form with strength indicator and confirmation matching. The password field now shows a dynamic strength bar that fills with color based on password complexity while the requirements checklist displays checkmarks when each requirement is met. Added a confirm password field that validates matching passwords with visual indicators.
 

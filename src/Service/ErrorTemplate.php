@@ -90,8 +90,9 @@ class ErrorTemplate
         }
         
         $error = self::ERRORS[$code] ?? self::ERRORS['DEFAULT'];
-        $errorBody = $message ?: $error['body'];
-        $dbLabel = $database ? "database: {$database}" : 'database: unreachable';
+        $errorBody = htmlspecialchars($message ?: $error['body'], ENT_QUOTES, 'UTF-8');
+        $dbLabel = htmlspecialchars($database ? "database: {$database}" : 'database: unreachable', ENT_QUOTES, 'UTF-8');
+        $theme = in_array($theme, ['light', 'dark'], true) ? $theme : 'light';
         $timestamp = date('H:i:s');
 
         echo <<<HTML
@@ -404,10 +405,18 @@ HTML;
         ?string $host
     ): void {
         $error = self::ERRORS[$code] ?? self::ERRORS['DEFAULT'];
-        $errorBody = addslashes($message ?: $error['body']);
-        $errorTitle = addslashes($error['head']);
-        $errorLabel = addslashes($error['label']);
-        $dbLabel = $database ? addslashes($database) : 'unreachable';
+        $jsonFlags = JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP;
+        $htmlJs = static function (string $value) use ($jsonFlags): string {
+            return json_encode(
+                htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+                $jsonFlags
+            );
+        };
+        $errorBodyJs = $htmlJs($message ?: $error['body']);
+        $errorTitleJs = $htmlJs($error['head']);
+        $errorLabelJs = $htmlJs($error['label']);
+        $dbLabelJs = $htmlJs($database ?: 'unreachable');
+        $codeJs = $htmlJs($code);
         
         // Clean any output buffers and ensure we can send headers
         while (ob_get_level() > 0) {
@@ -428,9 +437,9 @@ HTML;
         echo <<<JS
 (function(){
     'use strict';
-    console.error('[Loader] Database connection failed: {$errorLabel}');
-    console.error('[Loader] Error: {$errorBody}');
-    console.error('[Loader] Code: {$code}');
+    console.error('[Loader] Database connection failed: ' + {$errorLabelJs});
+    console.error('[Loader] Error: ' + {$errorBodyJs});
+    console.error('[Loader] Code: ' + {$codeJs});
     
     // Show error page
     var html = '<!DOCTYPE html><html lang="en" data-theme="light"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Database Error</title>';
@@ -452,10 +461,10 @@ HTML;
     html += '.back{background:#f0f2f5;border:1px solid #dde1e8;color:#8892a4}.back:hover{background:#dde1e8;color:#1a1f2e}';
     html += '</style></head><body>';
     html += '<div class="card"><div class="icon">{$error['icon']}</div>';
-    html += '<div class="label">{$errorLabel}</div>';
-    html += '<div class="title">{$errorTitle}</div>';
-    html += '<div class="db">database: {$dbLabel}</div>';
-    html += '<div class="reason"><h>Connection Error</h>{$errorBody}<code>code: {$code}</code></div>';
+    html += '<div class="label">' + {$errorLabelJs} + '</div>';
+    html += '<div class="title">' + {$errorTitleJs} + '</div>';
+    html += '<div class="db">database: ' + {$dbLabelJs} + '</div>';
+    html += '<div class="reason"><h>Connection Error</h>' + {$errorBodyJs} + '<code>code: ' + {$codeJs} + '</code></div>';
     html += '<div class="actions"><button class="retry" onclick="location.reload()">↺ Retry Connection</button><button class="back" onclick="history.back()">← Go Back</button></div></div>';
     html += '</body></html>';
     

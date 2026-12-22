@@ -1,10 +1,10 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Notifications API
  * Handles all notification operations with database integration
  */
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Database\NotificationRepository;
 use App\Controller\AuthController;
@@ -16,6 +16,12 @@ $authController = new AuthController();
 if (!$authController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode(['error' => 'Unauthorized']);
+    exit;
+}
+
+if (\App\Helper\CsrfHelper::isUnsafeMethod((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) && !\App\Helper\CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
     exit;
 }
 

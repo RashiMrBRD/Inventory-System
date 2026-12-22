@@ -4,18 +4,20 @@
  * Generates PDF file directly without print dialog
  */
 
-session_start();
+require_once __DIR__ . '/../../../vendor/autoload.php';
+
+\App\Helper\SessionHelper::start();
 
 // Initialize timezone
-require_once __DIR__ . '/../../init_timezone.php';
+require_once __DIR__ . '/init_timezone.php';
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     header('Location: /login');
     exit;
 }
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
 use App\Controller\AccountingController;
 
 // Check if mPDF or Dompdf is available

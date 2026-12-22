@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Delete Attachment API
  * Deletes an attachment from a journal entry
@@ -6,10 +7,11 @@
 
 header('Content-Type: application/json');
 
-session_start();
+\App\Helper\SessionHelper::start();
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode([
         'success' => false,
@@ -18,9 +20,14 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\AccountingController;
+
+if (\App\Helper\CsrfHelper::isUnsafeMethod((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) && !\App\Helper\CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
+    exit;
+}
 
 try {
     // Get JSON input

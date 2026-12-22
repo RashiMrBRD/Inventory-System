@@ -1319,7 +1319,7 @@ function displaySearchResults(query, results) {
         console.log('No results found, showing empty state');
         dropdown.innerHTML = `
             <div class="global-search-empty">
-                No results found for "${query}"
+                No results found for "${escapeHtml(query)}"
             </div>
         `;
         return;
@@ -1507,13 +1507,15 @@ function displaySearchResults(query, results) {
 
 function createSearchResultItem(item) {
     const iconSvg = getIconSvg(item.icon || 'file');
-    
+    const rawUrl = String(item.url || '');
+    const safeUrl = rawUrl.startsWith('/') && !rawUrl.startsWith('//') ? rawUrl : '#';
+
     return `
-        <div class="global-search-item" data-url="${item.url}">
+        <div class="global-search-item" data-url="${escapeHtml(safeUrl)}">
             <div class="global-search-item-icon">${iconSvg}</div>
             <div class="global-search-item-content">
-                <div class="global-search-item-title">${item.title}</div>
-                <div class="global-search-item-description">${item.description}</div>
+                <div class="global-search-item-title">${escapeHtml(item.title || '')}</div>
+                <div class="global-search-item-description">${escapeHtml(item.description || '')}</div>
             </div>
         </div>
     `;

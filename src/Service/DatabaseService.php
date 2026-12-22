@@ -81,7 +81,7 @@ class DatabaseService
             // Show styled error page instead of white page
             ErrorTemplate::show(
                 $errorCode,
-                $e->getMessage(),
+                '',
                 $database,
                 $host,
                 'light'
@@ -102,13 +102,22 @@ class DatabaseService
         $port = $mongoConfig['port'];
         $db   = $mongoConfig['database'];
         
+        $query = [];
+        if (!empty($mongoConfig['username']) && !empty($mongoConfig['password'])) {
+            $query['authSource'] = $db;
+        }
+        if (($mongoConfig['options']['ssl'] ?? false) === true) {
+            $query['tls'] = 'true';
+        }
+        $queryString = $query === [] ? '' : '?' . http_build_query($query);
+
         if (!empty($mongoConfig['username']) && !empty($mongoConfig['password'])) {
             $username = urlencode($mongoConfig['username']);
             $password = urlencode($mongoConfig['password']);
-            return "mongodb://{$username}:{$password}@{$host}:{$port}/{$db}?authSource={$db}";
+            return "mongodb://{$username}:{$password}@{$host}:{$port}/{$db}{$queryString}";
         }
-        
-        return "mongodb://{$host}:{$port}";
+
+        return "mongodb://{$host}:{$port}/{$db}{$queryString}";
     }
 
     /**

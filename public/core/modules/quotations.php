@@ -8,7 +8,9 @@
 require_once __DIR__ . '/../../../vendor/autoload.php';
 
 use App\Controller\AuthController;
+use App\Helper\CsrfHelper;
 use App\Helper\CurrencyHelper;
+use App\Helper\HtmlHelper;
 use App\Model\Quotation;
 
 $authController = new AuthController();
@@ -346,9 +348,9 @@ ob_start();
     </thead>
     <tbody>
       <?php foreach ($quotations as $quote): ?>
-      <tr data-quote-id="<?php echo $quote['id']; ?>" data-status="<?php echo $quote['status']; ?>">
+      <tr data-quote-id="<?php echo HtmlHelper::escape($quote['id']); ?>" data-status="<?php echo HtmlHelper::escape($quote['status'] ?? 'pending'); ?>">
         <th class="checkbox-column" style="display: none;">
-          <input type="checkbox" class="quote-checkbox" value="<?php echo $quote['id']; ?>" style="cursor: pointer;">
+          <input type="checkbox" class="quote-checkbox" value="<?php echo HtmlHelper::escape($quote['id']); ?>" style="cursor: pointer;">
         </th>
         <td class="font-mono font-medium"><?php echo htmlspecialchars($quote['quote_number'] ?? 'N/A'); ?></td>
         <td class="font-medium"><?php echo htmlspecialchars($quote['customer']); ?></td>
@@ -364,31 +366,31 @@ ob_start();
           ];
           $badgeClass = $statusBadges[$quote['status']] ?? 'badge-default';
           ?>
-          <span class="badge <?php echo $badgeClass; ?>"><?php echo ucfirst($quote['status']); ?></span>
+          <span class="badge <?php echo HtmlHelper::escape($badgeClass); ?>"><?php echo HtmlHelper::escape(ucfirst((string)($quote['status'] ?? 'pending'))); ?></span>
         </td>
         <td>
           <div class="flex gap-1">
-            <button class="btn btn-ghost btn-sm" data-action="view-quote" data-quote-id="<?php echo $quote['id']; ?>" title="View Details">
+            <button class="btn btn-ghost btn-sm" data-action="view-quote" data-quote-id="<?php echo HtmlHelper::escape($quote['id']); ?>" title="View Details">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <path d="M1 12C1 12 5 4 12 4C19 4 23 12 23 12C23 12 19 20 12 20C5 20 1 12 1 12Z" stroke="currentColor" stroke-width="2"/>
                 <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/>
               </svg>
             </button>
             <?php if ($quote['status'] === 'pending'): ?>
-            <button class="btn btn-ghost btn-sm text-success" data-action="approve-quote" data-quote-id="<?php echo $quote['id']; ?>" title="Approve">
+            <button class="btn btn-ghost btn-sm text-success" data-action="approve-quote" data-quote-id="<?php echo HtmlHelper::escape($quote['id']); ?>" title="Approve">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <path d="M5 13L9 17L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
               </svg>
             </button>
             <?php endif; ?>
             <?php if ($quote['status'] === 'approved'): ?>
-            <button class="btn btn-ghost btn-sm text-primary" data-action="convert-to-order" data-quote-id="<?php echo $quote['id']; ?>" title="Convert to Order">
+            <button class="btn btn-ghost btn-sm text-primary" data-action="convert-to-order" data-quote-id="<?php echo HtmlHelper::escape($quote['id']); ?>" title="Convert to Order">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" stroke="currentColor" stroke-width="2"/>
               </svg>
             </button>
             <?php endif; ?>
-            <button class="btn btn-ghost btn-sm" data-action="show-quote-actions" data-quote-id="<?php echo $quote['id']; ?>" data-status="<?php echo $quote['status']; ?>" title="More Actions">
+            <button class="btn btn-ghost btn-sm" data-action="show-quote-actions" data-quote-id="<?php echo HtmlHelper::escape($quote['id']); ?>" data-status="<?php echo HtmlHelper::escape($quote['status'] ?? 'pending'); ?>" title="More Actions">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <circle cx="12" cy="5" r="1" fill="currentColor"/>
                 <circle cx="12" cy="12" r="1" fill="currentColor"/>
@@ -729,9 +731,9 @@ ob_start();
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                 <div class="form-group" style="margin-bottom: 0;">
                   <label class="form-label" style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem;">
-                    Quote Number <span style="color: hsl(0 74% 24%);">*</span>
+                    Quote Number
                   </label>
-                  <input type="text" name="quote_number" class="form-input" value="QT-<?php echo date('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT); ?>" required>
+                  <input type="text" name="quote_number" class="form-input" value="" placeholder="Auto-generated if blank">
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
                   <label class="form-label" style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem;">
@@ -777,7 +779,7 @@ ob_start();
                   <label class="form-label" style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem;">
                     Sales Rep / Department
                   </label>
-                  <input type="text" name="department" class="form-input" placeholder="Sales department" value="<?php echo $user['name'] ?? ''; ?>">
+                  <input type="text" name="department" class="form-input" placeholder="Sales department" value="<?php echo htmlspecialchars($user['name'] ?? ''); ?>">
                 </div>
               </div>
               
@@ -1501,9 +1503,9 @@ ob_start();
 
 <script>
 // Settings from PHP session
-const currencySymbol = '<?php echo CurrencyHelper::symbol(); ?>';
-const currencyCode = '<?php echo $_SESSION['currency'] ?? 'PHP'; ?>';
-const userTimezone = '<?php echo $_SESSION['timezone'] ?? date_default_timezone_get(); ?>';
+const currencySymbol = <?php echo json_encode((string)CurrencyHelper::symbol(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+const currencyCode = <?php echo json_encode((string)($_SESSION['currency'] ?? 'PHP'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+const userTimezone = <?php echo json_encode((string)($_SESSION['timezone'] ?? date_default_timezone_get()), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 const phpTimestamp = '<?php echo date('c'); ?>'; // ISO 8601 format with timezone
 
 console.log('Settings loaded:', { currencySymbol, currencyCode, userTimezone });
@@ -1513,8 +1515,8 @@ let lineItemCounter = 0;
 // Pagination variables
 let currentPage = 1;
 let itemsPerPage = 6;
-let allQuotations = <?php echo json_encode($quotations); ?>;
-let originalQuotations = <?php echo json_encode($quotations); ?>; // Backup for filtering
+let allQuotations = <?php echo json_encode($quotations, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+let originalQuotations = <?php echo json_encode($quotations, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>; // Backup for filtering
 let currentStatusFilter = 'all';
 let checkboxesVisible = false;
 
@@ -2344,7 +2346,7 @@ function updateBulkActions() {
 // View quotation details
 function viewQuote(id) {
   // Fetch quotation details from API
-  fetch(`/api/quotations.php?action=get&id=${id}`)
+  fetch(`/api/quotations.php?action=get&id=${encodeURIComponent(id)}`)
     .then(response => response.json())
     .then(data => {
       if (data.success) {
@@ -2355,7 +2357,8 @@ function viewQuote(id) {
         document.getElementById('viewTotal').textContent = currencySymbol + parseFloat(quote.total || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         
         const statusBadge = document.getElementById('viewStatus');
-        statusBadge.textContent = quote.status.charAt(0).toUpperCase() + quote.status.slice(1);
+        const quoteStatusText = String(quote.status || 'pending');
+        statusBadge.textContent = quoteStatusText.charAt(0).toUpperCase() + quoteStatusText.slice(1);
         
         const statusClasses = {
           'pending': 'badge-warning',
@@ -2575,36 +2578,36 @@ function rebuildTable() {
     // Build row HTML
     row.innerHTML = `
       <td class="checkbox-column" style="display: ${checkboxesVisible ? '' : 'none'};">
-        <input type="checkbox" class="quote-checkbox" value="${quote.id}" style="cursor: pointer;">
+        <input type="checkbox" class="quote-checkbox" value="${escapeHtml(quote.id)}" style="cursor: pointer;">
       </td>
-      <td class="font-mono font-medium">${quote.quote_number || 'N/A'}</td>
-      <td class="font-medium">${quote.customer || 'N/A'}</td>
+      <td class="font-mono font-medium">${escapeHtml(quote.quote_number || 'N/A')}</td>
+      <td class="font-medium">${escapeHtml(quote.customer || 'N/A')}</td>
       <td>${formattedDate}</td>
       <td class="font-semibold">${formattedAmount}</td>
       <td>
-        <span class="badge ${badgeClass}">${(quote.status || 'pending').charAt(0).toUpperCase() + (quote.status || 'pending').slice(1)}</span>
+        <span class="badge ${escapeHtml(badgeClass)}">${escapeHtml((quote.status || 'pending').charAt(0).toUpperCase() + (quote.status || 'pending').slice(1))}</span>
       </td>
       <td>
         <div class="flex gap-1">
-          <button class="btn btn-ghost btn-sm" data-action="view-quote" data-quote-id="${quote.id}" title="View Details">
+          <button class="btn btn-ghost btn-sm" data-action="view-quote" data-quote-id="${escapeHtml(quote.id)}" title="View Details">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
               <path d="M1 12C1 12 5 4 12 4C19 4 23 12 23 12C23 12 19 20 12 20C5 20 1 12 1 12Z" stroke="currentColor" stroke-width="2"/>
               <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/>
             </svg>
           </button>
           ${quote.status === 'pending' ? `
-          <button class="btn btn-ghost btn-sm text-success" data-action="approve-quote" data-quote-id="${quote.id}" title="Approve">
+          <button class="btn btn-ghost btn-sm text-success" data-action="approve-quote" data-quote-id="${escapeHtml(quote.id)}" title="Approve">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
               <path d="M5 13L9 17L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
             </svg>
           </button>` : ''}
           ${quote.status === 'approved' ? `
-          <button class="btn btn-ghost btn-sm text-primary" data-action="convert-to-order" data-quote-id="${quote.id}" title="Convert to Order">
+          <button class="btn btn-ghost btn-sm text-primary" data-action="convert-to-order" data-quote-id="${escapeHtml(quote.id)}" title="Convert to Order">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
               <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" stroke="currentColor" stroke-width="2"/>
             </svg>
           </button>` : ''}
-          <button class="btn btn-ghost btn-sm" data-action="show-quote-actions" data-quote-id="${quote.id}" data-status="${quote.status || 'pending'}" title="More Actions">
+          <button class="btn btn-ghost btn-sm" data-action="show-quote-actions" data-quote-id="${escapeHtml(quote.id)}" data-status="${escapeHtml(quote.status || 'pending')}" title="More Actions">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
               <circle cx="12" cy="5" r="1" fill="currentColor"/>
               <circle cx="12" cy="12" r="1" fill="currentColor"/>
@@ -2695,7 +2698,7 @@ function approveQuote(id) {
 
 // Update quotation row without page refresh
 function updateQuotationRow(id, newStatus) {
-  const row = document.querySelector(`tr[data-quote-id="${id}"]`);
+  const row = document.querySelector(`tr[data-quote-id="${CSS.escape(String(id))}"]`);
   if (!row) return;
   
   const statusCell = row.querySelector('.badge');
@@ -3491,7 +3494,8 @@ function exportToCSV(quotations) {
   // Convert to CSV string
   const csvContent = csv.map(row => 
     row.map(cell => {
-      const str = String(cell || '');
+      const rawStr = String(cell ?? '');
+      const str = /^[=+\-@\t\r]/.test(rawStr) ? "'" + rawStr : rawStr;
       // Escape quotes and wrap in quotes if contains comma, quote, or newline
       if (str.includes(',') || str.includes('"') || str.includes('\n')) {
         return '"' + str.replace(/"/g, '""') + '"';
@@ -3540,8 +3544,14 @@ function exportToXLSX(quotations) {
   input.type = 'hidden';
   input.name = 'data';
   input.value = JSON.stringify(exportData);
-  
+
+  const csrfInput = document.createElement('input');
+  csrfInput.type = 'hidden';
+  csrfInput.name = 'csrf_token';
+  csrfInput.value = <?php echo json_encode(CsrfHelper::getToken()); ?>;
+
   form.appendChild(input);
+  form.appendChild(csrfInput);
   document.body.appendChild(form);
   form.submit();
   document.body.removeChild(form);
@@ -3847,7 +3857,7 @@ document.getElementById('status-filter')?.addEventListener('change', function(e)
 // APPLY NUMBER FORMAT API TO CURRENCY VALUES
 // ============================================
 window.addEventListener('load', function() {
-  const currencySymbol = '<?php echo CurrencyHelper::symbol(); ?>';
+  const currencySymbol = <?php echo json_encode((string)CurrencyHelper::symbol(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
   
   // Auto-apply formatting to quotation values
   NumberFormat.autoApply(currencySymbol, {

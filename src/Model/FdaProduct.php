@@ -3,6 +3,7 @@
 namespace App\Model;
 
 use App\Service\DatabaseService;
+use App\Security\TenantScope;
 use MongoDB\Collection;
 
 class FdaProduct
@@ -42,11 +43,8 @@ class FdaProduct
         ];
 
         // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $match['user_id'] = $userId;
-        }
 
-        $cursor = $this->collection->find($match, ['sort' => ['expiry' => 1]]);
+        $cursor = $this->collection->find(TenantScope::scopedFilter($match), ['sort' => ['expiry' => 1]]);
         $out = [];
         foreach ($cursor as $doc) {
             $arr = (array)$doc;
@@ -76,11 +74,7 @@ class FdaProduct
 
         $filter = ['active' => ['$ne' => false]];
 
-        // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
 
-        return $this->collection->countDocuments($filter);
+        return $this->collection->countDocuments(TenantScope::scopedFilter($filter));
     }
 }

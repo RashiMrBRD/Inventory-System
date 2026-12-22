@@ -1,23 +1,27 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * API endpoint to terminate other sessions
  */
 
-header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
+header('Content-Type: application/json; charset=UTF-8');
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\AuthController;
+use App\Helper\CorsHelper;
+use App\Helper\CsrfHelper;
+use App\Helper\SessionHelper;
 use App\Service\SessionService;
 
-// Start session
-session_start();
+$appConfig = require __DIR__ . '/../../config/app.php';
+CorsHelper::handleRequest($appConfig['cors'] ?? [], true);
+SessionHelper::start();
 
 $authController = new AuthController();
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode([
         'success' => false,
@@ -32,6 +36,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode([
         'success' => false,
         'message' => 'Method not allowed'
+    ]);
+    exit;
+}
+
+if (!CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Invalid CSRF token'
     ]);
     exit;
 }

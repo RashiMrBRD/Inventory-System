@@ -1,25 +1,38 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Invoices API
  * Handles CRUD operations for invoices
  */
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
+use App\Controller\AuthController;
+use App\Helper\CorsHelper;
+use App\Helper\CsrfHelper;
+use App\Helper\SessionHelper;
 use App\Model\Invoice;
 
-header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Content-Type: application/json; charset=UTF-8');
 
-// Handle preflight requests
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    exit(0);
+$appConfig = require __DIR__ . '/../../config/app.php';
+CorsHelper::handleRequest($appConfig['cors'] ?? [], true);
+SessionHelper::start();
+
+$authController = new AuthController();
+if (!$authController->isLoggedIn()) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
 }
 
 $method = $_SERVER['REQUEST_METHOD'];
 $action = $_GET['action'] ?? '';
+
+if (in_array($method, ['POST', 'PUT', 'PATCH', 'DELETE'], true) && !CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
+    exit;
+}
 
 try {
     $invoiceModel = new Invoice();

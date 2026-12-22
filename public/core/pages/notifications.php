@@ -355,7 +355,7 @@ ob_start();
                     default => 'background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border-color);'
                 };
                 ?>
-                <span style="display: inline-flex; align-items: center; padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 600; <?php echo $badgeStyle; ?>"><?php echo strtoupper($notif['priority']); ?></span>
+                <span style="display: inline-flex; align-items: center; padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 600; <?php echo $badgeStyle; ?>"><?php echo htmlspecialchars(strtoupper((string)$notif['priority'])); ?></span>
               </div>
             </div>
             
@@ -1386,11 +1386,11 @@ function loadTrash() {
       const paginatedTrash = data.trash.slice(adjustedSkip, adjustedSkip + itemsPerPage);
       
       const trashItems = paginatedTrash.map(notif => `
-        <div class="card" data-notification-id="${notif.id}" data-notification-priority="${notif.priority || ''}" data-notification-created-at="${notif.created_at || ''}" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+        <div class="card" data-notification-id="${escapeHtml(notif.id)}" data-notification-priority="${escapeHtml(notif.priority || '')}" data-notification-created-at="${escapeHtml(notif.created_at || '')}" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
           <div style="flex: 1;">
-            <h4 style="margin: 0 0 0.25rem 0; font-size: 0.875rem; font-weight: 500;">${notif.title}</h4>
-            <p style="margin: 0; font-size: 0.8125rem; color: var(--text-secondary);">${notif.message}</p>
-            <p style="margin: 0.5rem 0 0 0; font-size: 0.75rem; color: var(--text-muted);">Dismissed: ${notif.dismissed_at}</p>
+            <h4 style="margin: 0 0 0.25rem 0; font-size: 0.875rem; font-weight: 500;">${escapeHtml(notif.title)}</h4>
+            <p style="margin: 0; font-size: 0.8125rem; color: var(--text-secondary);">${escapeHtml(notif.message)}</p>
+            <p style="margin: 0.5rem 0 0 0; font-size: 0.75rem; color: var(--text-muted);">Dismissed: ${escapeHtml(notif.dismissed_at)}</p>
           </div>
           <div style="display: flex; gap: 0.5rem; margin-left: 1rem;">
             <button class="btn btn-ghost" onclick="restoreNotification(this)" style="font-size: 0.75rem; color: var(--color-primary);">Restore</button>
@@ -1557,7 +1557,7 @@ window.addEventListener('notificationDismissed', (event) => {
   const dismissedId = event.detail?.notificationId;
   if (dismissedId) {
     // Remove the dismissed card from the page
-    const card = document.querySelector(`[data-notification-id="${dismissedId}"]`);
+    const card = document.querySelector(`[data-notification-id="${CSS.escape(String(dismissedId))}"]`);
     if (card) {
       card.style.opacity = '0';
       card.style.transform = 'translateX(100%)';
@@ -1576,7 +1576,7 @@ window.addEventListener('storage', (event) => {
     const data = JSON.parse(event.newValue || '{}');
     if (data.id) {
       // Remove the dismissed card
-      const card = document.querySelector(`[data-notification-id="${data.id}"]`);
+      const card = document.querySelector(`[data-notification-id="${CSS.escape(String(data.id))}"]`);
       if (card) {
         card.style.opacity = '0';
         card.style.transform = 'translateX(100%)';
@@ -1691,7 +1691,7 @@ function updateNotificationsContainer(notifications) {
     const badgeStyle = getBadgeStyle(notif.priority);
     
     return `
-      <div class="card" data-notification-id="${notif.id}" data-notification-type="${notif.type}" data-notification-priority="${notif.priority}" data-notification-read="${notif.read ? 'true' : 'false'}" data-notification-created-at="${notif.created_at}" style="background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: var(--radius-md); transition: all 0.2s ease;">
+      <div class="card" data-notification-id="${escapeHtml(notif.id)}" data-notification-type="${escapeHtml(notif.type)}" data-notification-priority="${escapeHtml(notif.priority)}" data-notification-read="${notif.read ? 'true' : 'false'}" data-notification-created-at="${escapeHtml(notif.created_at)}" style="background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: var(--radius-md); transition: all 0.2s ease;">
         <div class="card-content" style="padding: 1rem;">
           <div style="display: flex; gap: 0.875rem; align-items: start;">
             <div style="flex-shrink: 0; margin-top: 2px;">
@@ -1701,17 +1701,17 @@ function updateNotificationsContainer(notifications) {
               <div style="display: flex; justify-content: space-between; align-items: start; gap: 1rem; margin-bottom: 0.5rem;">
                 <div style="flex: 1;">
                   <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.375rem;">
-                    <h4 class="font-semibold" style="margin: 0; font-size: 0.9375rem; line-height: 1.2;">${notif.title}</h4>
+                    <h4 class="font-semibold" style="margin: 0; font-size: 0.9375rem; line-height: 1.2;">${escapeHtml(notif.title)}</h4>
                     ${!notif.read ? '<span style="width: 6px; height: 6px; background: var(--color-primary); border-radius: 50%; flex-shrink: 0;"></span>' : ''}
                   </div>
-                  <p class="text-sm text-secondary" style="margin: 0; line-height: 1.5;">${notif.message}</p>
+                  <p class="text-sm text-secondary" style="margin: 0; line-height: 1.5;">${escapeHtml(notif.message)}</p>
                 </div>
                 <div style="flex-shrink: 0;">
-                  <span style="display: inline-flex; align-items: center; padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 600; ${badgeStyle}">${notif.priority.toUpperCase()}</span>
+                  <span style="display: inline-flex; align-items: center; padding: 0.125rem 0.5rem; border-radius: 9999px; font-size: 0.6875rem; font-weight: 600; ${badgeStyle}">${escapeHtml((notif.priority || 'normal').toUpperCase())}</span>
                 </div>
               </div>
               <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.75rem;">
-                <span class="text-xs text-muted" style="font-size: 0.75rem;">${notif.time}</span>
+                <span class="text-xs text-muted" style="font-size: 0.75rem;">${escapeHtml(notif.time)}</span>
                 <div style="display: flex; gap: 0.375rem;">
                   ${!notif.read ? `
                     <button class="btn btn-ghost btn-sm" onclick="markNotificationAsRead(this)" style="font-size: 0.8125rem; padding: 0.375rem 0.75rem;">
@@ -1926,11 +1926,11 @@ function updateTrashContainer(trashItems) {
   }
   
   const html = trashItems.map(notif => `
-    <div class="card" data-notification-id="${notif.id}" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+    <div class="card" data-notification-id="${escapeHtml(notif.id)}" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
       <div style="flex: 1;">
-        <h4 style="margin: 0 0 0.25rem 0; font-size: 0.875rem; font-weight: 500;">${notif.title}</h4>
-        <p style="margin: 0; font-size: 0.8125rem; color: var(--text-secondary);">${notif.message}</p>
-        <p style="margin: 0.5rem 0 0 0; font-size: 0.75rem; color: var(--text-muted);">Dismissed: ${notif.dismissed_at}</p>
+        <h4 style="margin: 0 0 0.25rem 0; font-size: 0.875rem; font-weight: 500;">${escapeHtml(notif.title)}</h4>
+        <p style="margin: 0; font-size: 0.8125rem; color: var(--text-secondary);">${escapeHtml(notif.message)}</p>
+        <p style="margin: 0.5rem 0 0 0; font-size: 0.75rem; color: var(--text-muted);">Dismissed: ${escapeHtml(notif.dismissed_at)}</p>
       </div>
       <div style="display: flex; gap: 0.5rem; margin-left: 1rem;">
         <button class="btn btn-ghost" onclick="restoreNotification(this)" style="font-size: 0.75rem; color: var(--color-primary);">Restore</button>

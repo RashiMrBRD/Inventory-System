@@ -15,9 +15,7 @@ class CurrencyHelper
      */
     public static function getCurrentCurrency()
     {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        SessionHelper::start();
         
         return $_SESSION['currency'] ?? CurrencyService::detectCurrencyFromIP();
     }
@@ -45,9 +43,7 @@ class CurrencyHelper
      */
     public static function setCurrency($currencyCode)
     {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        SessionHelper::start();
         
         $_SESSION['currency'] = $currencyCode;
         return true;

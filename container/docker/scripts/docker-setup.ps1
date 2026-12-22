@@ -63,6 +63,6 @@ Write-Host ""
 Write-Host "Next steps:" -ForegroundColor Yellow
 Write-Host "1. Run: docker-compose -f container/docker-compose.yml up -d --build" -ForegroundColor White
 Write-Host "2. Access the app at: http://localhost:8082" -ForegroundColor White
-Write-Host "3. Access Mongo Express at: http://localhost:8081" -ForegroundColor White
-Write-Host "4. Default login: admin / admin123" -ForegroundColor White
+Write-Host "3. Complete first-run admin setup in the application" -ForegroundColor White
+Write-Host "4. Mongo Express is optional via the tools profile and localhost-only" -ForegroundColor White
 Write-Host ""

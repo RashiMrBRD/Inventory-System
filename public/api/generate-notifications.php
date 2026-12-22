@@ -1,11 +1,11 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Generate Notifications API
  * Auto-generates contextual notifications based on business data
  * Can be called manually or via cron job
  */
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\AuthController;
 use App\Service\NotificationService;

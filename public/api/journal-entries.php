@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Journal Entries API - AJAX endpoint
  * Returns JSON data without page refresh
@@ -6,15 +7,15 @@
 
 header('Content-Type: application/json');
 
-session_start();
+\App\Helper\SessionHelper::start();
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\AccountingController;
 use App\Model\JournalEntry;
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'error' => 'Unauthorized']);
     exit;

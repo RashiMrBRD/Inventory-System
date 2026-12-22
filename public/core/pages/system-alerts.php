@@ -19,6 +19,12 @@ $message = '';
 $messageType = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!\App\Helper\CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo 'Invalid CSRF token';
+        exit;
+    }
+
     $action = $_POST['action'] ?? '';
     if ($action === 'create_alert') {
         $title = trim($_POST['title'] ?? '');
@@ -37,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $messageType = $ok ? 'success' : 'danger';
         }
         if (!headers_sent()) {
-            if (!isset($_SESSION)) { session_start(); }
+            \App\Helper\SessionHelper::start();
             $_SESSION['profile_flash'] = ['message' => $message, 'type' => $messageType];
             header('Location: system-alerts.php');
             exit;
@@ -45,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-if (!isset($_SESSION)) { session_start(); }
+\App\Helper\SessionHelper::start();
 if (empty($message) && !empty($_SESSION['profile_flash'])) {
     $flash = $_SESSION['profile_flash'];
     $message = $flash['message'] ?? '';

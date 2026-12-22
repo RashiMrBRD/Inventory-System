@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Get Notifications API
  * Returns recent unread notifications from database
@@ -6,7 +7,6 @@
 
 header('Content-Type: application/json');
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Database\NotificationRepository;
 use App\Controller\AuthController;

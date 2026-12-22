@@ -30,7 +30,7 @@ if (!isHostAllowed($host, $appConfig['security']['access_control'])) {
 }
 
 $hostOnly = parse_url('http://' . $host, PHP_URL_HOST) ?: $host;
-$isDemoDomain = (strpos($hostOnly, $appConfig['security']['access_control']['demo_domain']) === 0);
+$isDemoDomain = (bool)($appConfig['security']['demo_mode'] ?? false);
 
 ?>
 /* Google Fonts - Inter */

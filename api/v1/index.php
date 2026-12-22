@@ -25,8 +25,8 @@ $apiInfo = [
                     'example' => [
                         'url' => '/api/v1/auth.php?action=login',
                         'body' => [
-                            'username' => 'admin',
-                            'password' => 'admin123'
+                            'username' => 'your_username',
+                            'password' => 'your_password'
                         ]
                     ]
                 ],

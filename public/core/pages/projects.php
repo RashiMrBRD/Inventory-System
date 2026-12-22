@@ -7,6 +7,7 @@
 require_once __DIR__ . '/../../../vendor/autoload.php';
 use App\Controller\AuthController;
 use App\Helper\CurrencyHelper;
+use App\Helper\HtmlHelper;
 use App\Model\Project;
 
 $authController = new AuthController();
@@ -501,7 +502,7 @@ ob_start();
       ?>
       <tr>
         <td class="checkbox-column" style="width: 40px; display: none;">
-          <input type="checkbox" class="project-checkbox" value="<?php echo (string)($project['_id'] ?? ''); ?>" data-project-id="<?php echo htmlspecialchars($projectId); ?>" data-project-name="<?php echo htmlspecialchars($project['name'] ?? ''); ?>" onchange="updateBatchToolbar()" style="cursor: pointer;">
+          <input type="checkbox" class="project-checkbox" value="<?php echo HtmlHelper::escape($project['_id'] ?? ''); ?>" data-project-id="<?php echo htmlspecialchars($projectId); ?>" data-project-name="<?php echo htmlspecialchars($project['name'] ?? ''); ?>" onchange="updateBatchToolbar()" style="cursor: pointer;">
         </td>
         <td class="font-mono font-medium"><?php echo htmlspecialchars($projectId); ?></td>
         <td class="font-medium"><?php echo htmlspecialchars($project['name'] ?? ''); ?></td>
@@ -535,10 +536,10 @@ ob_start();
               $badgeClass = 'badge-default';
             }
           ?>
-          <span class="badge <?php echo $badgeClass; ?>"><?php echo $statusLabel; ?></span>
+          <span class="badge <?php echo htmlspecialchars($badgeClass); ?>"><?php echo htmlspecialchars($statusLabel); ?></span>
         </td>
         <td>
-          <button class="btn btn-ghost btn-sm" onclick="toggleProjectActions('<?php echo (string)($project['_id'] ?? ''); ?>')" title="Actions">
+          <button class="btn btn-ghost btn-sm" onclick="toggleProjectActions(<?php echo HtmlHelper::jsArgument($project['_id'] ?? ''); ?>)" title="Actions">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="5" r="1" fill="currentColor"/><circle cx="12" cy="19" r="1" fill="currentColor"/>
             </svg>
@@ -811,7 +812,7 @@ ob_start();
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
               <div>
                 <label style="display: block; font-size: 0.875rem; font-weight: 600; color: #111827; margin-bottom: 0.5rem;">Project ID</label>
-                <input type="text" name="project_id" value="PRJ-<?php echo date('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT); ?>" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid #d1d5db; border-radius: 8px; font-family: monospace; font-size: 0.875rem;">
+                <input type="text" name="project_id" value="" placeholder="Auto-generated if blank" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid #d1d5db; border-radius: 8px; font-family: monospace; font-size: 0.875rem;">
               </div>
               <div>
                 <label style="display: block; font-size: 0.875rem; font-weight: 600; color: #111827; margin-bottom: 0.5rem;">Project Name <span style="color: #dc2626;">*</span></label>
@@ -1518,7 +1519,7 @@ function handleFilesChange(input) {
   Array.from(input.files || []).forEach(f => {
     const row = document.createElement('div');
     row.style.cssText = 'display:flex; justify-content: space-between; align-items:center; padding: 0.5rem 0.75rem; background: white; border: 1px solid #e5e7eb; border-radius: 6px; font-size: 0.8125rem;';
-    row.innerHTML = `<span>${f.name}</span><span style="color:#6b7280">${(f.size/1024).toFixed(1)} KB</span>`;
+    row.innerHTML = `<span>${escapeHtml(f.name)}</span><span style="color:#6b7280">${(f.size/1024).toFixed(1)} KB</span>`;
     list.appendChild(row);
   });
 }
@@ -1549,7 +1550,7 @@ function getTeamRateForMember(name) {
   return parseFloat(document.querySelector('input[name="hourly_rate"]')?.value) || 0;
 }
 
-const PROJECT_CURRENCY = '<?php echo CurrencyHelper::getCurrentCurrency(); ?>';
+const PROJECT_CURRENCY = <?php echo json_encode((string)CurrencyHelper::getCurrentCurrency(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 function getCurrencySymbol(currencyCode) {
   const symbols = {
     'USD': '$', 'EUR': '€', 'GBP': '£', 'JPY': '¥', 'CNY': '¥',
@@ -2048,13 +2049,14 @@ function handleProjectAction(action) {
 
 // View project details (Orders view-style modal)
 function viewProject(projectId) {
-  fetch(`api/projects?id=${projectId}`)
+  fetch(`api/projects?id=${encodeURIComponent(projectId)}`)
     .then(r => r.json())
     .then(result => {
       if (result.success) {
         const project = result.data;
-        const budget = parseFloat(project.budget || 0);
-        const spent = parseFloat(project.spent || 0);
+        const budget = parseFloat(project.budget || 0) || 0;
+        const spent = parseFloat(project.spent || 0) || 0;
+        const hourlyRate = parseFloat(project.hourly_rate || 0) || 0;
         const progress = budget > 0 ? ((spent / budget) * 100).toFixed(1) : 0;
         const remaining = budget - spent;
         
@@ -2069,8 +2071,8 @@ function viewProject(projectId) {
                   </svg>
                 </div>
                 <div style="flex: 1;">
-                  <h2 style="margin: 0; font-size: 1.125rem; font-weight: 700; color: hsl(240 10% 10%); line-height: 1.2;">${project.name || 'Untitled Project'}</h2>
-                  <p style="margin: 0.25rem 0 0; font-size: 0.75rem; color: hsl(240 5% 50%); font-weight: 500; font-family: monospace;">${project.project_id || 'N/A'}</p>
+                  <h2 style="margin: 0; font-size: 1.125rem; font-weight: 700; color: hsl(240 10% 10%); line-height: 1.2;">${escapeHtml(project.name || 'Untitled Project')}</h2>
+                  <p style="margin: 0.25rem 0 0; font-size: 0.75rem; color: hsl(240 5% 50%); font-weight: 500; font-family: monospace;">${escapeHtml(project.project_id || 'N/A')}</p>
                 </div>
               </div>
               <button type="button" onclick="closeProjectDetailsModal()" style="background: hsl(240 5% 96%); border: 1px solid hsl(240 6% 90%); border-radius: 8px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: hsl(240 5% 40%); transition: all 0.2s; flex-shrink: 0;" onmouseover="this.style.background='hsl(240 5% 92%)'; this.style.borderColor='hsl(240 6% 85%)'" onmouseout="this.style.background='hsl(240 5% 96%)'; this.style.borderColor='hsl(240 6% 90%)'">
@@ -2084,23 +2086,23 @@ function viewProject(projectId) {
               <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem;">
                 <div>
                   <div style="font-size: 0.625rem; font-weight: 600; color: hsl(240 5% 50%); margin-bottom: 0.375rem; text-transform: uppercase; letter-spacing: 0.05em;">Client</div>
-                  <div style="font-weight: 600; color: hsl(240 10% 10%); font-size: 0.8125rem;">${project.client || '-'}</div>
+                  <div style="font-weight: 600; color: hsl(240 10% 10%); font-size: 0.8125rem;">${escapeHtml(project.client || '-')}</div>
                 </div>
                 <div>
                   <div style="font-size: 0.625rem; font-weight: 600; color: hsl(240 5% 50%); margin-bottom: 0.375rem; text-transform: uppercase; letter-spacing: 0.05em;">Status</div>
-                  <div><span class="badge ${project.status === 'active' ? 'badge-success' : (project.status === 'draft' ? 'badge-warning' : 'badge-default')}" style="font-size: 0.6875rem; padding: 0.25rem 0.5rem;">${project.status ? project.status.toUpperCase() : 'UNKNOWN'}</span></div>
+                  <div><span class="badge ${project.status === 'active' ? 'badge-success' : (project.status === 'draft' ? 'badge-warning' : 'badge-default')}" style="font-size: 0.6875rem; padding: 0.25rem 0.5rem;">${escapeHtml(project.status ? project.status.toUpperCase() : 'UNKNOWN')}</span></div>
                 </div>
                 <div>
                   <div style="font-size: 0.625rem; font-weight: 600; color: hsl(240 5% 50%); margin-bottom: 0.375rem; text-transform: uppercase; letter-spacing: 0.05em;">Start Date</div>
-                  <div style="font-weight: 600; color: hsl(240 10% 10%); font-size: 0.8125rem;">${project.start_date || '-'}</div>
+                  <div style="font-weight: 600; color: hsl(240 10% 10%); font-size: 0.8125rem;">${escapeHtml(project.start_date || '-')}</div>
                 </div>
                 <div>
                   <div style="font-size: 0.625rem; font-weight: 600; color: hsl(240 5% 50%); margin-bottom: 0.375rem; text-transform: uppercase; letter-spacing: 0.05em;">End Date</div>
-                  <div style="font-weight: 600; color: hsl(240 10% 10%); font-size: 0.8125rem;">${project.end_date || '-'}</div>
+                  <div style="font-weight: 600; color: hsl(240 10% 10%); font-size: 0.8125rem;">${escapeHtml(project.end_date || '-')}</div>
                 </div>
                 <div>
                   <div style="font-size: 0.625rem; font-weight: 600; color: hsl(240 5% 50%); margin-bottom: 0.375rem; text-transform: uppercase; letter-spacing: 0.05em;">Hourly Rate</div>
-                  <div style="font-weight: 600; color: hsl(240 10% 10%); font-size: 0.8125rem;"><?php echo CurrencyHelper::symbol(); ?>${project.hourly_rate || 0}/hr</div>
+                  <div style="font-weight: 600; color: hsl(240 10% 10%); font-size: 0.8125rem;"><?php echo CurrencyHelper::symbol(); ?>${hourlyRate}/hr</div>
                 </div>
                 <div>
                   <div style="font-size: 0.625rem; font-weight: 600; color: hsl(240 5% 50%); margin-bottom: 0.375rem; text-transform: uppercase; letter-spacing: 0.05em;">Progress</div>
@@ -2181,11 +2183,11 @@ function viewProject(projectId) {
             
             <!-- Footer Actions -->
             <div style="background: hsl(210 20% 98%); padding: 1rem 2rem; border-top: 1px solid hsl(214 20% 88%); display: flex; gap: 0.75rem; justify-content: flex-end; flex-wrap: wrap;">
-              <button type="button" onclick="closeProjectDetailsModal(); editProject('${projectId}')" class="btn btn-ghost">
+              <button type="button" onclick="closeProjectDetailsModal(); editProject(${escapeInlineJsArgument(projectId)})" class="btn btn-ghost">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 Edit Project
               </button>
-              <button type="button" onclick="closeProjectDetailsModal(); showAddTimeModal('${projectId}')" class="btn btn-ghost" style="background: hsl(143 85% 96%); color: hsl(140 61% 13%); border: 1px solid hsl(143 60% 80%);">
+              <button type="button" onclick="closeProjectDetailsModal(); showAddTimeModal(${escapeInlineJsArgument(projectId)})" class="btn btn-ghost" style="background: hsl(143 85% 96%); color: hsl(140 61% 13%); border: 1px solid hsl(143 60% 80%);">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
                 Add Time Entry
               </button>
@@ -2339,7 +2341,7 @@ function submitExpense() {
 
 // View profitability report
 function viewProfitability(projectId) {
-  fetch(`api/projects.php?profitability&project_id=${projectId}`)
+  fetch(`api/projects.php?profitability&project_id=${encodeURIComponent(projectId)}`)
     .then(r => r.json())
     .then(result => {
       if (result.success) {
@@ -2406,7 +2408,7 @@ function viewProfitability(projectId) {
 
 // Generate invoice
 function generateInvoice(projectId) {
-  fetch(`api/projects.php?generate_invoice&project_id=${projectId}`)
+  fetch(`api/projects.php?generate_invoice&project_id=${encodeURIComponent(projectId)}`)
     .then(r => r.json())
     .then(result => {
       if (result.success) {
@@ -2427,7 +2429,7 @@ function generateInvoice(projectId) {
 // Create template with modal
 function createTemplate(projectId) {
   // Fetch project data first
-  fetch(`api/projects.php?id=${projectId}`)
+  fetch(`api/projects.php?id=${encodeURIComponent(projectId)}`)
     .then(r => r.json())
     .then(result => {
       if (!result.success) {
@@ -2469,8 +2471,8 @@ function createTemplate(projectId) {
             <!-- Source Project Info -->
             <div style="background: hsl(25 95% 95%); padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem; border: 1px solid hsl(25 90% 80%);">
               <p style="margin: 0 0 0.5rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: hsl(25 95% 35%);">Source Project</p>
-              <p style="margin: 0; font-size: 0.9375rem; font-weight: 600; color: hsl(222 47% 17%);">${project.name || 'Untitled Project'}</p>
-              <p style="margin: 0.25rem 0 0; font-size: 0.8125rem; color: hsl(215 16% 47%);">${project.client || 'No client'} • Budget: <?php echo CurrencyHelper::symbol(); ?>${parseFloat(project.budget || 0).toLocaleString()}</p>
+              <p style="margin: 0; font-size: 0.9375rem; font-weight: 600; color: hsl(222 47% 17%);">${escapeHtml(project.name || 'Untitled Project')}</p>
+              <p style="margin: 0.25rem 0 0; font-size: 0.8125rem; color: hsl(215 16% 47%);">${escapeHtml(project.client || 'No client')} • Budget: <?php echo CurrencyHelper::symbol(); ?>${parseFloat(project.budget || 0).toLocaleString()}</p>
             </div>
             
             <!-- Form -->
@@ -2589,7 +2591,7 @@ function createTemplate(projectId) {
           <!-- Footer -->
           <div style="background: hsl(210 20% 98%); padding: 1rem 2rem; border-top: 1px solid hsl(214 20% 88%); display: flex; gap: 0.75rem; justify-content: flex-end;">
             <button type="button" onclick="closeTemplateModal()" class="btn btn-ghost">Cancel</button>
-            <button type="button" onclick="submitTemplate('${projectId}')" class="btn btn-primary" style="background: linear-gradient(135deg, hsl(240 6% 25%), hsl(240 6% 15%));">
+            <button type="button" onclick="submitTemplate(${escapeInlineJsArgument(projectId)})" class="btn btn-primary" style="background: linear-gradient(135deg, hsl(240 6% 25%), hsl(240 6% 15%));">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 0.5rem;">
                 <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
                 <path d="M17 21v-8H7v8M7 3v5h8"/>
@@ -2676,11 +2678,14 @@ function submitTemplate(projectId) {
 
 // Edit project with tabbed modal
 function editProject(projectId) {
-  fetch(`api/projects.php?id=${projectId}`)
+  fetch(`api/projects.php?id=${encodeURIComponent(projectId)}`)
     .then(r => r.json())
     .then(result => {
       if (result.success) {
         const project = result.data;
+        const editBudget = parseFloat(project.budget || 0) || 0;
+        const editHourlyRate = parseFloat(project.hourly_rate || 0) || 0;
+        const editSpent = parseFloat(project.spent || 0) || 0;
         
         const content = `
           <div style="width: 100%; max-width: 1000px; max-height: 90vh; background: white; border-radius: 16px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25); border: 1px solid hsl(240 6% 90%); display: flex; flex-direction: column; overflow: hidden; pointer-events: auto; animation: modalSlideIn 0.3s ease-out;">
@@ -2727,7 +2732,7 @@ function editProject(projectId) {
                     <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem; color: hsl(222 47% 17%);">
                       Project Name <span style="color: hsl(0 74% 42%);">*</span>
                     </label>
-                    <input type="text" id="edit-name" class="form-input" value="${project.name || ''}" placeholder="Enter project name" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px; font-size: 0.9375rem;">
+                    <input type="text" id="edit-name" class="form-input" value="${escapeHtml(project.name || '')}" placeholder="Enter project name" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px; font-size: 0.9375rem;">
                   </div>
                   
                   <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
@@ -2735,7 +2740,7 @@ function editProject(projectId) {
                       <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem; color: hsl(222 47% 17%);">
                         Client <span style="color: hsl(0 74% 42%);">*</span>
                       </label>
-                      <input type="text" id="edit-client" class="form-input" value="${project.client || ''}" placeholder="Client name" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px;">
+                      <input type="text" id="edit-client" class="form-input" value="${escapeHtml(project.client || '')}" placeholder="Client name" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px;">
                     </div>
                     <div>
                       <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem; color: hsl(222 47% 17%);">
@@ -2756,13 +2761,13 @@ function editProject(projectId) {
                       <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem; color: hsl(222 47% 17%);">
                         Start Date
                       </label>
-                      <input type="date" id="edit-start-date" class="form-input" value="${project.start_date || ''}" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px;">
+                      <input type="date" id="edit-start-date" class="form-input" value="${escapeHtml(project.start_date || '')}" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px;">
                     </div>
                     <div>
                       <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem; color: hsl(222 47% 17%);">
                         End Date
                       </label>
-                      <input type="date" id="edit-end-date" class="form-input" value="${project.end_date || ''}" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px;">
+                      <input type="date" id="edit-end-date" class="form-input" value="${escapeHtml(project.end_date || '')}" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px;">
                     </div>
                   </div>
                   
@@ -2770,7 +2775,7 @@ function editProject(projectId) {
                     <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem; color: hsl(222 47% 17%);">
                       Description
                     </label>
-                    <textarea id="edit-description" rows="4" class="form-input" placeholder="Project description (optional)" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px; resize: vertical;">${project.description || ''}</textarea>
+                    <textarea id="edit-description" rows="4" class="form-input" placeholder="Project description (optional)" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px; resize: vertical;">${escapeHtml(project.description || '')}</textarea>
                   </div>
                 </div>
               </div>
@@ -2783,13 +2788,13 @@ function editProject(projectId) {
                       <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem; color: hsl(222 47% 17%);">
                         Total Budget <span style="color: hsl(0 74% 42%);">*</span>
                       </label>
-                      <input type="number" id="edit-budget" class="form-input" value="${project.budget || 0}" min="0" step="0.01" placeholder="0.00" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px;">
+                      <input type="number" id="edit-budget" class="form-input" value="${editBudget}" min="0" step="0.01" placeholder="0.00" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px;">
                     </div>
                     <div>
                       <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem; color: hsl(222 47% 17%);">
                         Hourly Rate
                       </label>
-                      <input type="number" id="edit-hourly-rate" class="form-input" value="${project.hourly_rate || 0}" min="0" step="0.01" placeholder="0.00" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px;">
+                      <input type="number" id="edit-hourly-rate" class="form-input" value="${editHourlyRate}" min="0" step="0.01" placeholder="0.00" style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px;">
                     </div>
                   </div>
                   
@@ -2798,11 +2803,11 @@ function editProject(projectId) {
                     <div style="display: grid; gap: 0.75rem;">
                       <div style="display: flex; justify-content: space-between;">
                         <span style="color: hsl(215 16% 47%); font-size: 0.875rem;">Amount Spent:</span>
-                        <strong style="font-family: monospace; color: hsl(0 74% 42%);"><?php echo CurrencyHelper::symbol(); ?>${(project.spent || 0).toLocaleString()}</strong>
+                        <strong style="font-family: monospace; color: hsl(0 74% 42%);"><?php echo CurrencyHelper::symbol(); ?>${editSpent.toLocaleString()}</strong>
                       </div>
                       <div style="display: flex; justify-content: space-between;">
                         <span style="color: hsl(215 16% 47%); font-size: 0.875rem;">Remaining:</span>
-                        <strong style="font-family: monospace; color: hsl(140 61% 20%);"><?php echo CurrencyHelper::symbol(); ?>${((project.budget || 0) - (project.spent || 0)).toLocaleString()}</strong>
+                        <strong style="font-family: monospace; color: hsl(140 61% 20%);"><?php echo CurrencyHelper::symbol(); ?>${(editBudget - editSpent).toLocaleString()}</strong>
                       </div>
                     </div>
                   </div>
@@ -2826,7 +2831,7 @@ function editProject(projectId) {
                     <label style="display: block; margin-bottom: 0.5rem; font-weight: 600; font-size: 0.875rem; color: hsl(222 47% 17%);">
                       Project ID
                     </label>
-                    <input type="text" class="form-input" value="${project.project_id || ''}" disabled style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px; background: hsl(240 5% 96%); cursor: not-allowed;">
+                    <input type="text" class="form-input" value="${escapeHtml(project.project_id || '')}" disabled style="width: 100%; padding: 0.625rem 0.875rem; border: 1.5px solid hsl(214 20% 92%); border-radius: 8px; background: hsl(240 5% 96%); cursor: not-allowed;">
                   </div>
                   
                   <div style="background: hsl(48 96% 95%); padding: 1.25rem; border-radius: 10px; border: 1px solid hsl(48 90% 80%);">
@@ -2844,7 +2849,7 @@ function editProject(projectId) {
             <!-- Footer Actions -->
             <div style="background: hsl(210 20% 98%); padding: 1rem 2rem; border-top: 1px solid hsl(214 20% 88%); display: flex; gap: 0.75rem; justify-content: flex-end;">
               <button type="button" onclick="closeEditProjectModal()" class="btn btn-ghost">Cancel</button>
-              <button type="button" onclick="saveProjectChanges('${projectId}')" class="btn btn-primary">
+              <button type="button" onclick="saveProjectChanges(${escapeInlineJsArgument(projectId)})" class="btn btn-primary">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 0.5rem;"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
                 Save Changes
               </button>
@@ -2945,7 +2950,7 @@ function duplicateProject(projectId) {
   // Fetch all projects and the target project
   Promise.all([
     fetch('api/projects.php').then(r => r.json()),
-    fetch(`api/projects.php?id=${projectId}`).then(r => r.json())
+    fetch(`api/projects.php?id=${encodeURIComponent(projectId)}`).then(r => r.json())
   ])
     .then(([allProjectsResult, targetResult]) => {
       if (!targetResult.success) {
@@ -3027,7 +3032,7 @@ function duplicateProject(projectId) {
 
 // Change project status - MINDBLOWING DESIGN
 function changeProjectStatus(projectId) {
-  fetch(`api/projects.php?id=${projectId}`)
+  fetch(`api/projects.php?id=${encodeURIComponent(projectId)}`)
     .then(r => r.json())
     .then(result => {
       if (!result.success) {
@@ -3089,7 +3094,7 @@ function changeProjectStatus(projectId) {
             <div style="display: flex; align-items: center; justify-content: space-between;">
               <div style="flex: 1;">
                 <h2 style="margin: 0; font-size: 1.125rem; font-weight: 600; color: hsl(240 10% 10%); line-height: 1.2;">Change Project Status</h2>
-                <p style="margin: 0.375rem 0 0; font-size: 0.875rem; color: hsl(215 16% 47%);">${project.name || 'Untitled Project'}</p>
+                <p style="margin: 0.375rem 0 0; font-size: 0.875rem; color: hsl(215 16% 47%);">${escapeHtml(project.name || 'Untitled Project')}</p>
               </div>
               <button type="button" onclick="closeStatusModal()" style="background: transparent; border: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: hsl(215 16% 47%); transition: all 0.2s; border-radius: 6px;" onmouseover="this.style.background='hsl(240 5% 96%)'; this.style.color='hsl(240 10% 10%)'" onmouseout="this.style.background='transparent'; this.style.color='hsl(215 16% 47%)'">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6L18 18" stroke-linecap="round"/></svg>
@@ -3201,7 +3206,7 @@ function changeProjectStatus(projectId) {
           <!-- Footer Actions -->
           <div style="background: hsl(210 20% 98%); padding: 1rem 2rem; border-top: 1px solid hsl(214 20% 88%); display: flex; gap: 0.75rem; justify-content: flex-end;">
             <button type="button" onclick="closeStatusModal()" class="btn btn-ghost">Cancel</button>
-            <button type="button" onclick="submitStatusChange('${projectId}')" id="submitStatusBtn" class="btn btn-primary" disabled style="opacity: 0.5; cursor: not-allowed;">
+            <button type="button" onclick="submitStatusChange(${escapeInlineJsArgument(projectId)})" id="submitStatusBtn" class="btn btn-primary" disabled style="opacity: 0.5; cursor: not-allowed;">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 0.5rem;"><path d="M5 13l4 4L19 7"/></svg>
               Update Status
             </button>
@@ -3357,7 +3362,7 @@ function submitStatusChange(projectId) {
 
 // Add Expense to Project
 function addExpenseToProject(projectId) {
-  fetch(`api/projects.php?id=${projectId}`)
+  fetch(`api/projects.php?id=${encodeURIComponent(projectId)}`)
     .then(r => r.json())
     .then(result => {
       if (!result.success) {
@@ -3377,7 +3382,7 @@ function addExpenseToProject(projectId) {
             <div style="display: flex; align-items: center; justify-content: space-between;">
               <div>
                 <h2 style="margin: 0; font-size: 1.125rem; font-weight: 600; color: hsl(240 10% 10%);">Add Expense</h2>
-                <p style="margin: 0.375rem 0 0; font-size: 0.875rem; color: hsl(215 16% 47%);">${project.name}</p>
+                <p style="margin: 0.375rem 0 0; font-size: 0.875rem; color: hsl(215 16% 47%);">${escapeHtml(project.name)}</p>
               </div>
               <button type="button" onclick="closeExpenseModal()" style="background: transparent; border: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; color: hsl(215 16% 47%); transition: all 0.2s; border-radius: 6px;" onmouseover="this.style.background='hsl(240 5% 96%)'" onmouseout="this.style.background='transparent'">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6L18 18"/></svg>
@@ -3448,7 +3453,7 @@ function addExpenseToProject(projectId) {
           <!-- Footer -->
           <div style="background: hsl(210 20% 98%); padding: 1rem 2rem; border-top: 1px solid hsl(214 20% 88%); display: flex; gap: 0.75rem; justify-content: flex-end;">
             <button type="button" onclick="closeExpenseModal()" class="btn btn-ghost">Cancel</button>
-            <button type="button" onclick="submitExpense('${projectId}')" class="btn btn-primary">
+            <button type="button" onclick="submitExpense(${escapeInlineJsArgument(projectId)})" class="btn btn-primary">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right: 0.5rem;"><path d="M5 13l4 4L19 7"/></svg>
               Add Expense
             </button>
@@ -3518,7 +3523,7 @@ function viewBudgetReport(projectId) {
 
 // Budget vs Actual Report
 function viewBudgetVsActual(projectId) {
-  fetch(`api/projects.php?budget_vs_actual&project_id=${projectId}`)
+  fetch(`api/projects.php?budget_vs_actual&project_id=${encodeURIComponent(projectId)}`)
     .then(r => r.json())
     .then(result => {
       if (result.success) {
@@ -3600,7 +3605,7 @@ async function sendEmailReport(projectId) {
   
   // Fetch project data to get details
   try {
-    const response = await fetch(`api/projects.php?id=${projectId}`);
+    const response = await fetch(`api/projects.php?id=${encodeURIComponent(projectId)}`);
     const result = await response.json();
     
     if (!result.success || !result.data) {
@@ -3869,7 +3874,8 @@ function showQuickProfitability() {
 
 // Bulk Time Entry Modal (for multiple projects)
 function showBulkTimeEntryModal(projects) {
-  const projectList = projects.map(p => `<li style="padding: 0.375rem 0; color: hsl(222 47% 17%);">• ${p.name}</li>`).join('');
+  window.currentBulkProjects = projects;
+  const projectList = projects.map(p => `<li style="padding: 0.375rem 0; color: hsl(222 47% 17%);">• ${escapeHtml(p.name)}</li>`).join('');
   
   const content = `
     <div style="width: 100%; max-width: 650px; background: white; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); border: 1px solid hsl(240 6% 90%);">
@@ -3908,7 +3914,7 @@ function showBulkTimeEntryModal(projects) {
       </div>
       <div style="background: hsl(210 20% 98%); padding: 1rem 2rem; border-top: 1px solid hsl(214 20% 88%); display: flex; gap: 0.75rem; justify-content: flex-end;">
         <button onclick="closeBulkModal()" class="btn btn-ghost">Cancel</button>
-        <button onclick="submitBulkTime(${JSON.stringify(projects).replace(/"/g, '&quot;')})" class="btn btn-primary">Add to ${projects.length} Projects</button>
+        <button onclick="submitBulkTime()" class="btn btn-primary">Add to ${projects.length} Projects</button>
       </div>
     </div>
   `;
@@ -3923,7 +3929,8 @@ function showBulkTimeEntryModal(projects) {
 
 // Bulk Expense Modal (for multiple projects)
 function showBulkExpenseModal(projects) {
-  const projectList = projects.map(p => `<li style="padding: 0.375rem 0; color: hsl(222 47% 17%);">• ${p.name}</li>`).join('');
+  window.currentBulkProjects = projects;
+  const projectList = projects.map(p => `<li style="padding: 0.375rem 0; color: hsl(222 47% 17%);">• ${escapeHtml(p.name)}</li>`).join('');
   
   const content = `
     <div style="width: 100%; max-width: 650px; background: white; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); border: 1px solid hsl(240 6% 90%);">
@@ -3973,7 +3980,7 @@ function showBulkExpenseModal(projects) {
       </div>
       <div style="background: hsl(210 20% 98%); padding: 1rem 2rem; border-top: 1px solid hsl(214 20% 88%); display: flex; gap: 0.75rem; justify-content: flex-end;">
         <button onclick="closeBulkModal()" class="btn btn-ghost">Cancel</button>
-        <button onclick="submitBulkExpense(${JSON.stringify(projects).replace(/"/g, '&quot;')})" class="btn btn-primary">Add to ${projects.length} Projects</button>
+        <button onclick="submitBulkExpense()" class="btn btn-primary">Add to ${projects.length} Projects</button>
       </div>
     </div>
   `;
@@ -4000,7 +4007,7 @@ function closeBulkModal() {
 }
 
 // Submit bulk time entry
-function submitBulkTime(projects) {
+function submitBulkTime(projects = window.currentBulkProjects || []) {
   const date = document.getElementById('bulkTimeDate').value;
   const hours = document.getElementById('bulkTimeHours').value;
   const description = document.getElementById('bulkTimeDescription').value;
@@ -4016,7 +4023,7 @@ function submitBulkTime(projects) {
 }
 
 // Submit bulk expense
-function submitBulkExpense(projects) {
+function submitBulkExpense(projects = window.currentBulkProjects || []) {
   const date = document.getElementById('bulkExpenseDate').value;
   const amount = document.getElementById('bulkExpenseAmount').value;
   const category = document.getElementById('bulkExpenseCategory').value;
@@ -5008,23 +5015,23 @@ function showCalendarView(event) {
         }
 
         return `
-          <div class="calendar-item" style="padding: 0.5rem; border-radius: 6px; margin-bottom: 0.375rem; border: 1px solid ${colors.border}; background: ${colors.bg}; transition: all 0.15s; cursor: pointer;" onclick="showProjectDetails('${project.projectId}')">
+          <div class="calendar-item" style="padding: 0.5rem; border-radius: 6px; margin-bottom: 0.375rem; border: 1px solid ${colors.border}; background: ${colors.bg}; transition: all 0.15s; cursor: pointer;" onclick="showProjectDetails(${escapeInlineJsArgument(project.projectId)})">
             <div style="display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 0.375rem;">
               <div style="flex: 1; min-width: 0;">
-                <h4 style="margin: 0; font-size: 0.6875rem; font-weight: 600; color: hsl(222 47% 17%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${project.projectId}</h4>
-                <p style="margin: 0; font-size: 0.625rem; color: hsl(215 16% 47%); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${project.name}</p>
+                <h4 style="margin: 0; font-size: 0.6875rem; font-weight: 600; color: hsl(222 47% 17%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(project.projectId)}</h4>
+                <p style="margin: 0; font-size: 0.625rem; color: hsl(215 16% 47%); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(project.name)}</p>
               </div>
-              <span style="padding: 0.125rem 0.375rem; border-radius: 3px; border: 1px solid ${colors.border}; color: ${colors.text}; font-size: 0.5625rem; font-weight: 600; text-transform: uppercase; white-space: nowrap; margin-left: 0.375rem;">${project.status}</span>
+              <span style="padding: 0.125rem 0.375rem; border-radius: 3px; border: 1px solid ${colors.border}; color: ${colors.text}; font-size: 0.5625rem; font-weight: 600; text-transform: uppercase; white-space: nowrap; margin-left: 0.375rem;">${escapeHtml(project.status)}</span>
             </div>
             <div style="display: flex; gap: 0.5rem; font-size: 0.625rem;">
               <div style="flex: 1; display: flex; align-items: center; gap: 0.25rem;">
                 <span style="color: hsl(142 71% 45%);">●</span>
-                <span style="color: hsl(222 47% 17%); font-weight: 600;">${project.startDate}</span>
+                <span style="color: hsl(222 47% 17%); font-weight: 600;">${escapeHtml(project.startDate)}</span>
               </div>
               ${project.endDate ? `
                 <div style="flex: 1; display: flex; align-items: center; gap: 0.25rem;">
                   <span style="color: hsl(0 74% 50%);">●</span>
-                  <span style="color: hsl(222 47% 17%); font-weight: 600;">${project.endDate}</span>
+                  <span style="color: hsl(222 47% 17%); font-weight: 600;">${escapeHtml(project.endDate)}</span>
                 </div>
               ` : ''}
             </div>
@@ -5209,7 +5216,7 @@ function showCalendarView(event) {
                 ${dayProjects.length > 0 ? `
                   <div style="display: flex; flex-direction: column; gap: 0.25rem;">
                     ${dayProjects.map(p => `
-                      <div style="font-size: 0.625rem; padding: 0.25rem 0.375rem; background: hsl(214 95% 97%); border-radius: 3px; color: hsl(222 47% 17%); font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" onclick="showProjectDetails('${p.projectId}')">${p.name}</div>
+                      <div style="font-size: 0.625rem; padding: 0.25rem 0.375rem; background: hsl(214 95% 97%); border-radius: 3px; color: hsl(222 47% 17%); font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" onclick="showProjectDetails(${escapeInlineJsArgument(p.projectId)})">${escapeHtml(p.name)}</div>
                     `).join('')}
                   </div>
                 ` : `
@@ -5715,7 +5722,7 @@ function showAnalyticsError(message) {
           Unable to Load Analytics
         </h3>
         <p style="font-size: 0.875rem; color: hsl(0 0% 45%); margin: 0; line-height: 1.5;">
-          ${message}
+          ${escapeHtml(message)}
         </p>
       </div>
       <button onclick="window.location.href='analytics-dashboard.php'" style="
@@ -6686,7 +6693,7 @@ let totalPages = 0;
 
 // Initialize projects data from PHP for sorting
 <?php if (!empty($projects)): ?>
-projectsData = <?php echo json_encode($projects); ?>;
+projectsData = <?php echo json_encode($projects, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 <?php endif; ?>
 
 // Initialize pagination on page load

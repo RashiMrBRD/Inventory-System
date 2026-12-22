@@ -8,9 +8,8 @@
 header('Content-Type: application/json');
 
 // Start session first to access user timezone settings
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/../../../vendor/autoload.php';
+\App\Helper\SessionHelper::start();
 
 // Load app config to get default timezone
 $appConfig = require __DIR__ . '/../../../config/app.php';

@@ -1,10 +1,10 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Inventory Notifications API
  * Checks inventory levels and creates notifications for low/out of stock items
  */
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\AuthController;
 use App\Database\NotificationRepository;
@@ -39,6 +39,20 @@ $inventoryModel = new Inventory();
 $notificationRepo = new NotificationRepository($userId);
 
 $action = $_GET['action'] ?? $_POST['action'] ?? null;
+
+if ($action === 'check_inventory') {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['success' => false, 'error' => 'Method not allowed']);
+        exit;
+    }
+
+    if (!\App\Helper\CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Invalid CSRF token']);
+        exit;
+    }
+}
 
 try {
     switch ($action) {

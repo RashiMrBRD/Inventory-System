@@ -1,25 +1,44 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Payment Methods API
  * Handles payment method configurations and validations
  * For easy integration with third-party payment gateways
  */
 
-header('Content-Type: application/json');
 
-// Enable CORS for API access
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET, POST');
-header('Access-Control-Allow-Headers: Content-Type');
+use App\Helper\CorsHelper;
+use App\Helper\CurrencyHelper;
 
-require_once __DIR__ . '/../../src/Helper/CurrencyHelper.php';
+header('Content-Type: application/json; charset=UTF-8');
 
-use InventoryDemo\Helper\CurrencyHelper;
+$appConfig = require __DIR__ . '/../../config/app.php';
+CorsHelper::handleRequest($appConfig['cors'] ?? [], true);
 
-// Handle preflight requests
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit();
+\App\Helper\SessionHelper::start();
+
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
+    http_response_code(401);
+    echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+    exit;
+}
+
+if (\App\Helper\CsrfHelper::isUnsafeMethod((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) && !\App\Helper\CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'error' => 'Invalid CSRF token']);
+    exit;
+}
+
+// These endpoints contain mock payment behavior and must never be exposed accidentally.
+// Enable them only for isolated development by setting PAYMENT_SANDBOX_ENABLED=true.
+if (!filter_var(getenv('PAYMENT_SANDBOX_ENABLED') ?: 'false', FILTER_VALIDATE_BOOLEAN)) {
+    http_response_code(503);
+    echo json_encode([
+        'success' => false,
+        'error' => 'Payment sandbox endpoints are disabled. Configure a production payment gateway instead of using mock payment responses.'
+    ]);
+    exit;
 }
 
 /**

@@ -97,7 +97,7 @@ $profilePhoto = $currentUser['profile_photo'] ?? '';
           <?php if (!empty($profilePhoto)): ?>
             <img src="<?php echo htmlspecialchars($profilePhoto); ?>" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
           <?php else: ?>
-            <span id="user-initial"><?php echo $userInitial; ?></span>
+            <span id="user-initial"><?php echo htmlspecialchars($userInitial); ?></span>
           <?php endif; ?>
         </div>
         <span class="hidden-mobile"><?php echo htmlspecialchars($username); ?></span>

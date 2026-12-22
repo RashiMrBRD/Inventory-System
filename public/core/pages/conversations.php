@@ -18,6 +18,12 @@ $channel = trim($_GET['channel'] ?? 'general');
 if ($channel === '') $channel = 'general';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!\App\Helper\CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo 'Invalid CSRF token';
+        exit;
+    }
+
     $action = $_POST['action'] ?? '';
     if ($action === 'post_message') {
         $body = trim($_POST['message'] ?? '');
@@ -49,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-if (!isset($_SESSION)) { session_start(); }
+\App\Helper\SessionHelper::start();
 if (empty($message) && !empty($_SESSION['profile_flash'])) {
     $flash = $_SESSION['profile_flash'];
     $message = $flash['message'] ?? '';

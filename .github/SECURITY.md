@@ -4,7 +4,12 @@
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+| 0.5.x   | :white_check_mark: |
+| < 0.5.0 | :x:                |
+
+Versions before 0.5.0 contain known security vulnerabilities (including plaintext-password
+fallback authentication, wildcard credentialed CORS, unsafe self-update archive handling,
+and a committed GitHub token in the update checker) and must be upgraded.
 
 ## Reporting a Vulnerability
 
@@ -74,8 +79,11 @@ This application includes:
 ### Alpha Status
 This project is in **alpha** status. While security best practices are implemented, thorough security audits have not been completed. Use in production at your own risk.
 
-### Default Credentials
-Default admin credentials (`admin` / `admin123`) must be changed immediately after deployment.
+### First-Run Account Creation
+No default administrator account exists. The administrator account is created through the
+application's first-run registration screen. Older releases and legacy setup scripts seeded
+a well-known `admin` / `admin123` account — any installation that ever used those versions
+should verify that this account does not still exist with its original password.
 
 ### Docker Security
 When running in Docker:

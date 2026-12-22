@@ -37,6 +37,7 @@ class Invite
                 'inviter_name' => $data['inviter_name'] ?? '',
                 'inviter_email' => $data['inviter_email'] ?? '',
                 'team_id' => $data['team_id'] ?? null,
+                'tenant_id' => $data['tenant_id'] ?? null,
                 'role' => $data['role'] ?? 'user', // user, manager, viewer
                 'email' => $data['email'] ?? null, // Optional: restrict to specific email
                 'max_uses' => (int)($data['max_uses'] ?? 1),
@@ -129,18 +130,34 @@ class Invite
         $nextUses = $uses + 1;
         $nextStatus = ($maxUses > 0 && $nextUses >= $maxUses) ? 'used' : 'active';
 
+        // The use counter itself is atomic. Re-reading the invite does not make
+        // this racy because the filter still requires an unused active invite at
+        // the instant MongoDB applies the increment.
         $result = $this->collection->updateOne(
-            ['_id' => $invite['_id']],
+            [
+                '_id' => $invite['_id'],
+                'status' => 'active',
+                'uses' => ['$lt' => $maxUses],
+                'expires_at' => ['$gt' => new UTCDateTime()]
+            ],
             [
                 '$inc' => ['uses' => 1],
-                '$set' => [
-                    'updated_at' => new UTCDateTime(),
-                    'status' => $nextStatus
-                ]
+                '$set' => ['updated_at' => new UTCDateTime()]
             ]
         );
 
-        return $result->getModifiedCount() > 0;
+        if ($result->getModifiedCount() === 0) {
+            return false;
+        }
+
+        if ($nextStatus === 'used') {
+            $this->collection->updateOne(
+                ['_id' => $invite['_id'], 'uses' => ['$gte' => $maxUses]],
+                ['$set' => ['status' => 'used', 'updated_at' => new UTCDateTime()]]
+            );
+        }
+
+        return true;
     }
 
     /**
