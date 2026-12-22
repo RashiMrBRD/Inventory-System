@@ -2,6 +2,8 @@
 
 namespace App\Service;
 
+use App\Helper\ClientIpHelper;
+
 /**
  * Timezone Detection Service
  * Detects user timezone based on IP geolocation or browser timezone
@@ -16,40 +18,16 @@ class TimezoneDetectionService
      */
     public function detectFromIp(string $ip): ?string
     {
-        // Skip localhost/private IPs
         if ($this->isPrivateIp($ip)) {
             return null;
         }
 
-        try {
-            // Use ip-api.com free service (no API key required for basic usage)
-            $url = 'http://ip-api.com/json/' . urlencode($ip) . '?fields=timezone';
-            
-            $context = stream_context_create([
-                'http' => [
-                    'timeout' => 3,
-                    'user_agent' => 'Mozilla/5.0 (compatible; InventorySystem/1.0)'
-                ]
-            ]);
-            
-            $response = @file_get_contents($url, false, $context);
-            
-            if ($response === false) {
-                return null;
-            }
-            
-            $data = json_decode($response, true);
-            
-            if (isset($data['timezone']) && $data['timezone'] !== '' && in_array($data['timezone'], timezone_identifiers_list())) {
-                return $data['timezone'];
-            }
-            
-            return null;
-        } catch (\Exception $e) {
-            return null;
-        }
+        // Do not send visitor IP addresses to third-party geolocation services. When a trusted
+        // Cloudflare proxy is configured, use the country metadata Cloudflare already attaches.
+        $countryCode = $this->getTrustedCloudflareCountryCode();
+        return $countryCode !== null ? $this->timezoneForCountry($countryCode) : null;
     }
-    
+
     /**
      * Detect timezone from browser Accept-Language header
      * 
@@ -71,36 +49,7 @@ class TimezoneDetectionService
         if (strpos($primaryLocale, '-') !== false) {
             $countryCode = strtoupper(explode('-', $primaryLocale)[1]);
             
-            // Map country codes to timezones
-            $timezoneMap = [
-                'US' => 'America/New_York',
-                'GB' => 'Europe/London',
-                'CA' => 'America/Toronto',
-                'AU' => 'Australia/Sydney',
-                'DE' => 'Europe/Berlin',
-                'FR' => 'Europe/Paris',
-                'IT' => 'Europe/Rome',
-                'ES' => 'Europe/Madrid',
-                'NL' => 'Europe/Amsterdam',
-                'JP' => 'Asia/Tokyo',
-                'KR' => 'Asia/Seoul',
-                'CN' => 'Asia/Shanghai',
-                'SG' => 'Asia/Singapore',
-                'HK' => 'Asia/Hong_Kong',
-                'PH' => 'Asia/Manila',
-                'MY' => 'Asia/Kuala_Lumpur',
-                'ID' => 'Asia/Jakarta',
-                'TH' => 'Asia/Bangkok',
-                'IN' => 'Asia/Kolkata',
-                'AE' => 'Asia/Dubai',
-                'BR' => 'America/Sao_Paulo',
-                'MX' => 'America/Mexico_City',
-                'RU' => 'Europe/Moscow',
-            ];
-            
-            if (isset($timezoneMap[$countryCode])) {
-                return $timezoneMap[$countryCode];
-            }
+            return $this->timezoneForCountry($countryCode);
         }
         
         return null;
@@ -142,6 +91,49 @@ class TimezoneDetectionService
         return 'UTC';
     }
     
+    private function getTrustedCloudflareCountryCode(): ?string
+    {
+        $appConfig = require __DIR__ . '/../../config/app.php';
+        $remoteAddr = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+        if ($remoteAddr === '' || !ClientIpHelper::isTrustedProxy($remoteAddr, $appConfig['security']['trusted_proxies'] ?? [])) {
+            return null;
+        }
+
+        $countryCode = strtoupper(trim((string)($_SERVER['HTTP_CF_IPCOUNTRY'] ?? '')));
+        return preg_match('/^[A-Z]{2}$/', $countryCode) === 1 ? $countryCode : null;
+    }
+
+    private function timezoneForCountry(string $countryCode): ?string
+    {
+        $timezoneMap = [
+            'US' => 'America/New_York',
+            'GB' => 'Europe/London',
+            'CA' => 'America/Toronto',
+            'AU' => 'Australia/Sydney',
+            'DE' => 'Europe/Berlin',
+            'FR' => 'Europe/Paris',
+            'IT' => 'Europe/Rome',
+            'ES' => 'Europe/Madrid',
+            'NL' => 'Europe/Amsterdam',
+            'JP' => 'Asia/Tokyo',
+            'KR' => 'Asia/Seoul',
+            'CN' => 'Asia/Shanghai',
+            'SG' => 'Asia/Singapore',
+            'HK' => 'Asia/Hong_Kong',
+            'PH' => 'Asia/Manila',
+            'MY' => 'Asia/Kuala_Lumpur',
+            'ID' => 'Asia/Jakarta',
+            'TH' => 'Asia/Bangkok',
+            'IN' => 'Asia/Kolkata',
+            'AE' => 'Asia/Dubai',
+            'BR' => 'America/Sao_Paulo',
+            'MX' => 'America/Mexico_City',
+            'RU' => 'Europe/Moscow',
+        ];
+
+        return $timezoneMap[strtoupper($countryCode)] ?? null;
+    }
+
     /**
      * Check if IP is private/local
      * 
@@ -194,15 +186,7 @@ class TimezoneDetectionService
      */
     private function getClientIp(): string
     {
-        if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-            return (string)$_SERVER['HTTP_CLIENT_IP'];
-        }
-
-        if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $forwardedFor = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
-            return trim((string)$forwardedFor[0]);
-        }
-
-        return (string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+        $appConfig = require __DIR__ . '/../../config/app.php';
+        return ClientIpHelper::resolve($_SERVER, $appConfig['security']['trusted_proxies'] ?? []);
     }
 }

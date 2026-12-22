@@ -169,7 +169,7 @@
         </span>
         <span style="font-size: 0.8125rem; color: var(--text-secondary);">
           <strong>Last Updated:</strong>
-          <span>${lastUpdated}</span>
+          <span>${escapeHtml(lastUpdated)}</span>
         </span>
       </div>
     `;
@@ -203,18 +203,18 @@
       const icon = getNotificationIcon(notif.type);
 
       return `
-        <div class="dropdown-item" style="display: flex; gap: 0.75rem; padding: 0.875rem 1rem; background: transparent; border-bottom: 1px solid var(--border-color); transition: background-color 0.15s ease;" data-index="${index}" data-notification-id="${notif.id}">
+        <div class="dropdown-item" style="display: flex; gap: 0.75rem; padding: 0.875rem 1rem; background: transparent; border-bottom: 1px solid var(--border-color); transition: background-color 0.15s ease;" data-index="${index}" data-notification-id="${escapeHtml(notif.id)}">
           <div style="flex-shrink: 0; margin-top: 1px;">
             ${icon}
           </div>
           <div style="flex: 1; min-width: 0;">
             <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
-              <h4 style="font-size: 0.875rem; font-weight: ${!notif.read ? '600' : '500'}; margin: 0; color: var(--text-primary); line-height: 1.3;">${notif.title}</h4>
+              <h4 style="font-size: 0.875rem; font-weight: ${!notif.read ? '600' : '500'}; margin: 0; color: var(--text-primary); line-height: 1.3;">${escapeHtml(notif.title)}</h4>
               ${!notif.read ? '<span style="width: 6px; height: 6px; background: var(--color-primary); border-radius: 50%; flex-shrink: 0;"></span>' : ''}
             </div>
-            <p style="font-size: 0.8125rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">${notif.message}</p>
+            <p style="font-size: 0.8125rem; color: var(--text-secondary); margin: 0; line-height: 1.4;">${escapeHtml(notif.message)}</p>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem;">
-              <span style="font-size: 0.75rem; color: var(--text-muted);">${notif.time}</span>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(notif.time)}</span>
               <div style="display: flex; gap: 0.5rem;">
                 ${!notif.read ? `
                   <button class="notif-action-btn" onclick="markAsRead(${index})" style="font-size: 0.75rem; color: var(--color-primary); background: none; border: none; padding: 0.25rem 0.5rem; cursor: pointer; border-radius: var(--radius-sm); transition: background-color 0.15s ease;" onmouseover="this.style.background='rgba(59,130,246,0.1)'" onmouseout="this.style.background='none'">

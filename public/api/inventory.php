@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Inventory API - AJAX endpoint for dynamic inventory updates
  * Returns JSON data without page refresh
@@ -6,7 +7,6 @@
 
 header('Content-Type: application/json');
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\AuthController;
 use App\Model\Inventory;

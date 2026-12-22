@@ -2,6 +2,8 @@
 
 namespace App\Service;
 
+use App\Helper\ClientIpHelper;
+
 /**
  * Currency Service
  * Handles currency detection, conversion, and formatting
@@ -70,78 +72,87 @@ class CurrencyService
      */
     public static function getSymbol($code)
     {
-        return self::$currencies[$code]['symbol'] ?? $code;
+        $code = strtoupper((string)$code);
+        if (isset(self::$currencies[$code])) {
+            return self::$currencies[$code]['symbol'];
+        }
+
+        // Currency values can come from historical records. Never reflect
+        // arbitrary strings as markup-bearing "symbols"; preserve only a short
+        // code-shaped value and use a neutral sign otherwise.
+        if (preg_match('/^[A-Z0-9._-]{1,12}$/', $code)) {
+            return $code;
+        }
+
+        return '¤';
+    }
+
+    public static function isValidCurrency($code): bool
+    {
+        return is_string($code) && isset(self::$currencies[strtoupper($code)]);
     }
 
     /**
-     * Detect currency from IP address using free geolocation API
+     * Detect currency without sending visitor IP addresses to third-party geolocation services.
+     *
+     * When the application is behind a trusted Cloudflare proxy, Cloudflare's country header can
+     * be used because Cloudflare already terminates the client connection. Otherwise the browser
+     * locale is used as a low-precision fallback.
      */
     public static function detectCurrencyFromIP($ip = null)
     {
-        // Use visitor's IP if not provided
-        if ($ip === null) {
-            $ip = self::getClientIP();
+        $ip = $ip ?? self::getClientIP();
+        $countryCode = self::getTrustedCloudflareCountryCode();
+        if ($countryCode === null && !self::isLocalIP($ip)) {
+            $countryCode = self::countryCodeFromAcceptLanguage($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '');
         }
 
-        // Skip detection for local IPs
-        if (self::isLocalIP($ip)) {
-            return 'PHP'; // Default to PHP for local development
-        }
-
-        try {
-            // Use ip-api.com (free, no key required)
-            $url = "http://ip-api.com/json/{$ip}?fields=status,countryCode";
-            
-            $ch = curl_init();
-            curl_setopt($ch, CURLOPT_URL, $url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 5);
-            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 3);
-            
-            $response = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            // curl_close() is deprecated in PHP 8.5 and has no effect since PHP 8.0
-
-            if ($httpCode === 200 && $response) {
-                $data = json_decode($response, true);
-                
-                if ($data['status'] === 'success' && isset($data['countryCode'])) {
-                    $countryCode = $data['countryCode'];
-                    
-                    // Map country code to currency
-                    return self::$countryToCurrency[$countryCode] ?? 'USD';
-                }
-            }
-        } catch (\Exception $e) {
-            // Silent fail - return default
+        if ($countryCode !== null && isset(self::$countryToCurrency[$countryCode])) {
+            return self::$countryToCurrency[$countryCode];
         }
 
         return 'PHP'; // Default to Philippine Peso
     }
 
     /**
-     * Get client IP address
+     * Get client IP address without trusting spoofable forwarding headers.
      */
     private static function getClientIP()
     {
-        if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-            return $_SERVER['HTTP_CLIENT_IP'];
-        } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            return $_SERVER['HTTP_X_FORWARDED_FOR'];
-        } else {
-            return $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-        }
+        $appConfig = require __DIR__ . '/../../config/app.php';
+        return ClientIpHelper::resolve($_SERVER, $appConfig['security']['trusted_proxies'] ?? []);
     }
 
     /**
-     * Check if IP is local/private
+     * Check if IP is local/private/reserved.
      */
     private static function isLocalIP($ip)
     {
-        return in_array($ip, ['127.0.0.1', '::1', 'localhost']) 
-            || strpos($ip, '192.168.') === 0
-            || strpos($ip, '10.') === 0
-            || strpos($ip, '172.') === 0;
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+    }
+
+    private static function getTrustedCloudflareCountryCode(): ?string
+    {
+        $appConfig = require __DIR__ . '/../../config/app.php';
+        $remoteAddr = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+        if ($remoteAddr === '' || !ClientIpHelper::isTrustedProxy($remoteAddr, $appConfig['security']['trusted_proxies'] ?? [])) {
+            return null;
+        }
+
+        $countryCode = strtoupper(trim((string)($_SERVER['HTTP_CF_IPCOUNTRY'] ?? '')));
+        return preg_match('/^[A-Z]{2}$/', $countryCode) === 1 ? $countryCode : null;
+    }
+
+    private static function countryCodeFromAcceptLanguage(string $acceptLanguage): ?string
+    {
+        foreach (explode(',', $acceptLanguage) as $localePart) {
+            $locale = trim((string)explode(';', $localePart, 2)[0]);
+            if (preg_match('/^[A-Za-z]{2,3}[-_]([A-Za-z]{2})\b/', $locale, $matches) === 1) {
+                return strtoupper($matches[1]);
+            }
+        }
+
+        return null;
     }
 
     /**

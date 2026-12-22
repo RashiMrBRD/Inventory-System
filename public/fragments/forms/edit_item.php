@@ -9,6 +9,7 @@ require_once __DIR__ . '/../../../vendor/autoload.php';
 use App\Controller\AuthController;
 use App\Controller\InventoryController;
 use App\Helper\SessionHelper;
+use App\Helper\HtmlHelper;
 
 $authController = new AuthController();
 $authController->requireLogin();
@@ -35,6 +36,12 @@ if (!$result['success']) {
 $item = $result['data'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!\App\Helper\CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo 'Invalid CSRF token';
+        exit;
+    }
+
     $itemData = [
         // Basic Info
         'barcode' => $_POST['barcode'] ?? '',
@@ -81,7 +88,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Preserve pagination and filter parameters from referrer
         $redirectUrl = 'inventory-list.php';
         if (isset($_POST['return_url'])) {
-            $redirectUrl = $_POST['return_url'];
+            $candidate = (string)$_POST['return_url'];
+            if (preg_match('#^/?inventory-list(?:\.php)?(?:\?[^\s]*)?$#', $candidate) === 1) {
+                $redirectUrl = ltrim($candidate, '/');
+            }
         } elseif (isset($_SERVER['HTTP_REFERER']) && strpos($_SERVER['HTTP_REFERER'], 'inventory-list.php') !== false) {
             // Extract query string from referrer
             $refererParts = parse_url($_SERVER['HTTP_REFERER']);
@@ -536,7 +546,7 @@ ob_start();
             </div>
             <div style="position: relative; padding: 0.625rem 0.875rem; background: hsl(240 5% 98%); border: 1px solid hsl(240 6% 90%); border-radius: 8px; font-family: 'Courier New', monospace; font-size: 0.75rem; color: hsl(240 10% 20%); word-break: break-all; line-height: 1.4;">
               <?php echo htmlspecialchars((string)$item['_id'] ?? ''); ?>
-              <button onclick="copyToClipboard('<?php echo (string)$item['_id']; ?>')" style="position: absolute; top: 0.5rem; right: 0.5rem; padding: 0.25rem; background: white; border: 1px solid hsl(240 6% 85%); border-radius: 4px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='hsl(240 5% 96%)'" onmouseout="this.style.background='white'" title="Copy ID">
+              <button onclick="copyToClipboard(<?php echo HtmlHelper::jsArgument($item['_id'] ?? ''); ?>)" style="position: absolute; top: 0.5rem; right: 0.5rem; padding: 0.25rem; background: white; border: 1px solid hsl(240 6% 85%); border-radius: 4px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='hsl(240 5% 96%)'" onmouseout="this.style.background='white'" title="Copy ID">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="hsl(240 5% 40%)" stroke-width="2.5">
                   <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
                 </svg>

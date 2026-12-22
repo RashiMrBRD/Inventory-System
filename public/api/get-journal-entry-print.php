@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Get Journal Entry for Print API
  * Returns formatted journal entry data for printing
@@ -6,13 +7,14 @@
 
 header('Content-Type: application/json');
 
-session_start();
+\App\Helper\SessionHelper::start();
 
 // Initialize timezone
-require_once __DIR__ . '/../init_timezone.php';
+require_once __DIR__ . '/../core/utils/init_timezone.php';
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode([
         'success' => false,
@@ -21,7 +23,6 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 use App\Controller\AccountingController;
 
 // Get entry ID from query parameter
@@ -109,7 +110,7 @@ function getUsernameById($userId): string
         $database = \App\Service\DatabaseService::getInstance();
         $usersCollection = $database->getCollection('users');
         
-        $user = $usersCollection->findOne(['_id' => new \MongoDB\BSON\ObjectId($userId)]);
+        $user = $usersCollection->findOne(\App\Security\TenantScope::scopedIdFilter((string)$userId));
         
         if ($user) {
             if (isset($user['first_name']) && isset($user['last_name'])) {

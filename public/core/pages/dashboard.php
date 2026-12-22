@@ -4,12 +4,11 @@
  * Overview of inventory statistics and recent activity
  */
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+\App\Helper\SessionHelper::start();
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     header('Location: /login');
     exit;
 }
@@ -1110,7 +1109,7 @@ renderExperimentalWarning('Dashboard - Welcome');
         
         <!-- Badge -->
         <span class="badge badge-<?php echo $notif['priority'] === 'high' ? 'danger' : ($notif['priority'] === 'medium' ? 'warning' : 'default'); ?> badge-sm" style="flex-shrink: 0;">
-          <?php echo ucfirst($notif['priority']); ?>
+          <?php echo htmlspecialchars(ucfirst((string)$notif['priority'])); ?>
         </span>
       </div>
       <?php endforeach; ?>

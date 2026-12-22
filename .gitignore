@@ -1,0 +1,40 @@
+# Dependencies
+/vendor/
+/node_modules/
+
+# Local environment and secrets
+/.env
+/.env.local
+/.env.*.local
+/container/.env
+/container/.env.local
+/container/.env.*.local
+
+# Runtime data, logs, and caches
+/var/cache/
+/var/logs/
+/var/sessions/
+/public/uploads/
+/logs/
+/cache/
+/tmp/
+*.log
+.phpunit.result.cache
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Build and backup artifacts
+/build/
+/dist/
+/backups/
+*.bak
+*.backup
+*.old

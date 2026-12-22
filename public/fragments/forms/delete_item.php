@@ -15,6 +15,19 @@ $authController->requireLogin();
 
 $inventoryController = new InventoryController();
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    echo 'Method not allowed';
+    exit;
+}
+
+if (!\App\Helper\CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo 'Invalid CSRF token';
+    exit;
+}
+
 // Get item ID from URL
 $itemId = $_GET['id'] ?? '';
 

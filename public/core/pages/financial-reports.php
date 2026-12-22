@@ -5,19 +5,21 @@
  * Integrated design from LedgerSMB and QuickBooks
  */
 
-session_start();
+require_once __DIR__ . '/../../../vendor/autoload.php';
 
-// Initialize timezone
+use App\Controller\AccountingController;
+use App\Helper\CsrfHelper;
+use App\Security\UploadSecurity;
+
+// Initialize timezone and secure session
 require_once __DIR__ . '/../utils/init_timezone.php';
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     header('Location: /login');
     exit;
 }
-
-require_once __DIR__ . '/../../../vendor/autoload.php';
-use App\Controller\AccountingController;
 
 $accountingController = new AccountingController();
 
@@ -30,7 +32,13 @@ $branding = $_SESSION['branding'] ?? [
     'footer_image' => ''
 ];
 
-// Handle branding save (supports common image formats: png, jpg, jpeg, gif, svg, webp, bmp)
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo 'Invalid CSRF token';
+    exit;
+}
+
+// Handle branding save (supports common raster image formats)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['branding_action']) && $_POST['branding_action'] === 'save') {
     $branding['company_name'] = trim($_POST['company_name'] ?? $branding['company_name']);
     $branding['company_address'] = trim($_POST['company_address'] ?? $branding['company_address']);
@@ -41,38 +49,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['branding_action']) &&
         @mkdir($uploadDir, 0775, true);
     }
 
-    $allowedExt = ['png','jpg','jpeg','gif','svg','webp','bmp'];
     $maxBytes = 5 * 1024 * 1024; // 5MB
-    $userId = $_SESSION['user_id'] ?? 'user';
+    $userId = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($_SESSION['user_id'] ?? 'user'));
 
     foreach (['header_image' => 'header', 'footer_image' => 'footer'] as $field => $prefix) {
         if (!empty($_FILES[$field]['name']) && is_uploaded_file($_FILES[$field]['tmp_name'])) {
-            if ($_FILES[$field]['size'] > $maxBytes) {
-                // skip oversized files silently
+            $validation = UploadSecurity::validateImageUpload($_FILES[$field], $maxBytes);
+            if (!$validation['valid']) {
                 continue;
             }
 
-            $ext = strtolower(pathinfo($_FILES[$field]['name'], PATHINFO_EXTENSION));
-            $map = [
-                'image/png' => 'png',
-                'image/jpeg' => 'jpg',
-                'image/gif' => 'gif',
-                'image/svg+xml' => 'svg',
-                'image/webp' => 'webp',
-                'image/bmp' => 'bmp',
-            ];
-            $mimeExt = $ext;
-            if (function_exists('finfo_open')) {
-                $finfo = new finfo(FILEINFO_MIME_TYPE);
-                $mime = $finfo->file($_FILES[$field]['tmp_name']);
-                $mimeExt = $map[$mime] ?? $ext;
-            }
-
-            if (!in_array($mimeExt, $allowedExt, true)) {
-                continue;
-            }
-
-            $filename = $prefix . '_' . $userId . '_' . time() . '.' . $mimeExt;
+            $filename = $prefix . '_' . $userId . '_' . time() . '.' . $validation['extension'];
             $dest = $uploadDir . '/' . $filename;
             if (move_uploaded_file($_FILES[$field]['tmp_name'], $dest)) {
                 $branding[$field] = 'uploads/branding/' . $filename; // web path
@@ -115,11 +102,18 @@ $generateReport = isset($_GET['generate']) && $_GET['generate'] === 'true';
 
 // Get report type and parameters
 $reportType = $_GET['report'] ?? null;
-$startDate = $_GET['start_date'] ?? date('Y-m-01');
-$endDate = $_GET['end_date'] ?? date('Y-m-d');
-$asOfDate = $_GET['as_of_date'] ?? date('Y-m-d');
-$compareWith = $_GET['compare_with'] ?? 'none'; // none, previous_period, previous_year
-$format = $_GET['format'] ?? 'detailed'; // detailed, summary
+$validDate = static function (mixed $value, string $default): string {
+    return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? $value : $default;
+};
+$startDate = $validDate($_GET['start_date'] ?? null, date('Y-m-01'));
+$endDate = $validDate($_GET['end_date'] ?? null, date('Y-m-d'));
+$asOfDate = $validDate($_GET['as_of_date'] ?? null, date('Y-m-d'));
+$compareWith = in_array($_GET['compare_with'] ?? 'none', ['none', 'previous_period', 'previous_year'], true)
+    ? $_GET['compare_with'] ?? 'none'
+    : 'none';
+$format = in_array($_GET['format'] ?? 'detailed', ['detailed', 'summary'], true)
+    ? $_GET['format'] ?? 'detailed'
+    : 'detailed';
 
 // Initialize variables
 $reportData = [];
@@ -251,7 +245,7 @@ ob_start();
           <?php foreach ($reportCategories as $category => $reports): ?>
             <optgroup label="<?php echo htmlspecialchars($category); ?>">
               <?php foreach ($reports as $key => $label): ?>
-                <option value="<?php echo $key; ?>" <?php echo $reportType === $key ? 'selected' : ''; ?>>
+                <option value="<?php echo htmlspecialchars($key); ?>" <?php echo $reportType === $key ? 'selected' : ''; ?>>
                   <?php echo htmlspecialchars($label); ?>
                 </option>
               <?php endforeach; ?>
@@ -263,17 +257,17 @@ ob_start();
       <!-- Date Range Fields -->
       <div style="grid-column: span 2;" id="as-of-date-field" class="date-field">
         <label class="form-label" style="display: block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 500;">As of Date</label>
-        <input type="date" id="as-of-date" class="form-input" value="<?php echo $asOfDate; ?>" style="width: 100%;">
+        <input type="date" id="as-of-date" class="form-input" value="<?php echo htmlspecialchars($asOfDate); ?>" style="width: 100%;">
       </div>
 
       <div style="grid-column: span 2;" id="start-date-field" class="date-field" style="display: none;">
         <label class="form-label" style="display: block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 500;">Start Date</label>
-        <input type="date" id="start-date" class="form-input" value="<?php echo $startDate; ?>" style="width: 100%;">
+        <input type="date" id="start-date" class="form-input" value="<?php echo htmlspecialchars($startDate); ?>" style="width: 100%;">
       </div>
 
       <div style="grid-column: span 2;" id="end-date-field" class="date-field" style="display: none;">
         <label class="form-label" style="display: block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 500;">End Date</label>
-        <input type="date" id="end-date" class="form-input" value="<?php echo $endDate; ?>" style="width: 100%;">
+        <input type="date" id="end-date" class="form-input" value="<?php echo htmlspecialchars($endDate); ?>" style="width: 100%;">
       </div>
 
       <!-- Comparison Option -->
@@ -321,6 +315,7 @@ ob_start();
   <div class="card-content" style="padding: 1.5rem;">
     <h3 style="font-size: 0.875rem; font-weight: 600; margin-bottom: 1rem; color: var(--text-primary);">Branding</h3>
     <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(CsrfHelper::getToken(), ENT_QUOTES, 'UTF-8'); ?>" />
       <input type="hidden" name="branding_action" value="save" />
       
       <!-- First Row: Company Info -->
@@ -343,7 +338,7 @@ ob_start();
       <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; margin-bottom: 1rem;">
         <div>
           <label class="form-label" style="display:block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 500;">Header Image</label>
-          <input type="file" name="header_image" accept=".png,.jpg,.jpeg,.gif,.svg,.webp,.bmp,image/*" class="form-input" style="width: 100%;" />
+          <input type="file" name="header_image" accept=".png,.jpg,.jpeg,.gif,.webp,.bmp" class="form-input" style="width: 100%;" />
           <?php if (!empty($branding['header_image'])): ?>
             <div style="margin-top: 0.5rem; display:flex; align-items:center; gap:0.5rem;">
               <img src="<?php echo htmlspecialchars($branding['header_image']); ?>" alt="Header" style="max-height:40px; border:1px solid var(--border-color); border-radius: 4px; padding:2px; background:#fff;" />
@@ -353,7 +348,7 @@ ob_start();
         </div>
         <div>
           <label class="form-label" style="display:block; margin-bottom: 0.375rem; font-size: 0.875rem; font-weight: 500;">Footer Image</label>
-          <input type="file" name="footer_image" accept=".png,.jpg,.jpeg,.gif,.svg,.webp,.bmp,image/*" class="form-input" style="width: 100%;" />
+          <input type="file" name="footer_image" accept=".png,.jpg,.jpeg,.gif,.webp,.bmp" class="form-input" style="width: 100%;" />
           <?php if (!empty($branding['footer_image'])): ?>
             <div style="margin-top: 0.5rem; display:flex; align-items:center; gap:0.5rem;">
               <img src="<?php echo htmlspecialchars($branding['footer_image']); ?>" alt="Footer" style="max-height:40px; border:1px solid var(--border-color); border-radius: 4px; padding:2px; background:#fff;" />
@@ -389,6 +384,7 @@ ob_start();
 
 <!-- Hidden Reset Form -->
 <form id="reset-branding-form" method="post" style="display:none;">
+  <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars(CsrfHelper::getToken(), ENT_QUOTES, 'UTF-8'); ?>" />
   <input type="hidden" name="branding_action" value="reset" />
 </form>
 

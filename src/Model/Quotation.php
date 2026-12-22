@@ -3,6 +3,8 @@
 namespace App\Model;
 
 use App\Service\DatabaseService;
+use App\Service\DocumentSequenceService;
+use App\Security\TenantScope;
 use MongoDB\Collection;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
@@ -34,16 +36,12 @@ class Quotation
         $user = (new User())->findById($userId);
         $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
 
-        // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
 
         $options = array_merge([
             'sort' => ['date' => -1],
             'limit' => 500
         ], $options);
-        $cursor = $this->collection->find($filter, $options);
+        $cursor = $this->collection->find(TenantScope::scopedFilter($filter), $options);
         $out = [];
         foreach ($cursor as $doc) {
             $doc = (array)$doc;
@@ -76,14 +74,14 @@ class Quotation
     {
         $regex = new \MongoDB\BSON\Regex($query, 'i');
         
-        $items = $this->collection->find([
+        $items = $this->collection->find(TenantScope::scopedFilter([
             '$or' => [
                 ['quote_number' => $regex],
                 ['customer_name' => $regex],
                 ['customer_email' => $regex],
                 ['status' => $regex]
             ]
-        ])->toArray();
+        ]))->toArray();
         
         $out = [];
         foreach ($items as $doc) {
@@ -110,7 +108,7 @@ class Quotation
     public function findById(string $id): ?array
     {
         try {
-            $doc = $this->collection->findOne(['_id' => new ObjectId($id)]);
+            $doc = $this->collection->findOne(TenantScope::scopedIdFilter($id));
             if (!$doc) return null;
             
             $doc = (array)$doc;
@@ -142,7 +140,10 @@ class Quotation
                 throw new \Exception("User not authenticated");
             }
 
-            $data['user_id'] = $userId;
+            $data = TenantScope::stampDocument($data);
+            if (!isset($data['quote_number']) || trim((string)$data['quote_number']) === '') {
+                $data['quote_number'] = $this->generateQuoteNumber();
+            }
             $data['created_at'] = new UTCDateTime();
             $data['updated_at'] = new UTCDateTime();
             if (!isset($data['date'])) {
@@ -164,10 +165,13 @@ class Quotation
 
     public function update(string $id, array $data): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
+            unset($data['_id'], $data['user_id'], $data['tenant_id']);
             $data['updated_at'] = new UTCDateTime();
             $result = $this->collection->updateOne(
-                ['_id' => new ObjectId($id)],
+                TenantScope::scopedIdFilter($id),
                 ['$set' => $data]
             );
             return $result->getModifiedCount() > 0 || $result->getMatchedCount() > 0;
@@ -179,8 +183,10 @@ class Quotation
 
     public function delete(string $id): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
-            $result = $this->collection->deleteOne(['_id' => new ObjectId($id)]);
+            $result = $this->collection->deleteOne(TenantScope::scopedIdFilter($id));
             return $result->getDeletedCount() > 0;
         } catch (\Exception $e) {
             return false;
@@ -225,8 +231,16 @@ class Quotation
         }
     }
 
+    public function generateQuoteNumber(): string
+    {
+        $prefix = 'QT-' . date('Ymd') . '-';
+        return (new DocumentSequenceService())->nextFormatted($this->collection, 'quote_number', $prefix, 4);
+    }
+
     public function updateStatus(string $id, string $status): bool
     {
+        TenantScope::assertCanWrite();
+
         return $this->update($id, ['status' => $status]);
     }
 
@@ -239,7 +253,7 @@ class Quotation
             // Create a Sales order based on the quotation so it appears in orders.php
             $orderModel = new Order();
 
-            $orderNumber = 'ORD-' . date('Ymd') . '-' . str_pad((string)rand(1, 9999), 4, '0', STR_PAD_LEFT);
+            $orderNumber = $orderModel->generateOrderNumber();
             $items = $quote['items'] ?? [];
 
             // Use quotation financials when available
@@ -306,15 +320,11 @@ class Quotation
             return $this->emptyDashboardResult();
         }
 
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-        $baseFilter = $isAdmin ? [] : ['user_id' => $userId];
+        $baseFilter = TenantScope::scopedFilter();
 
         // Single aggregation for all quotation stats
         $pipeline = [];
-        if (!empty($baseFilter)) {
-            $pipeline[] = ['$match' => $baseFilter];
-        }
+        $pipeline[] = ['$match' => $baseFilter];
         $pipeline[] = ['$group' => [
             '_id' => null,
             'total_count' => ['$sum' => 1],
@@ -340,9 +350,7 @@ class Quotation
         $periodFilter['created_at'] = ['$gte' => $start];
 
         $periodPipeline = [];
-        if (!empty($periodFilter)) {
-            $periodPipeline[] = ['$match' => $periodFilter];
-        }
+        $periodPipeline[] = ['$match' => $periodFilter];
         $periodPipeline[] = ['$group' => [
             '_id' => null,
             'count' => ['$sum' => 1],
@@ -362,9 +370,7 @@ class Quotation
         $prevFilter['created_at'] = ['$gte' => $prevStart, '$lt' => $prevEnd];
 
         $prevPipeline = [];
-        if (!empty($prevFilter)) {
-            $prevPipeline[] = ['$match' => $prevFilter];
-        }
+        $prevPipeline[] = ['$match' => $prevFilter];
         $prevPipeline[] = ['$group' => [
             '_id' => null,
             'count' => ['$sum' => 1],

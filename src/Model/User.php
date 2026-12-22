@@ -78,8 +78,7 @@ class User
         $user = $this->findByUsername($username);
         
         if ($user && isset($user['password'])) {
-            // Check if password is hashed
-            if (password_verify($password, $user['password']) || $user['password'] === $password) {
+            if (password_verify($password, $user['password'])) {
                 unset($user['password']); // Remove password from returned data
                 return $user;
             }
@@ -97,11 +96,27 @@ class User
     public function create(array $userData): ?string
     {
         try {
-            // Hash the password if it's not already hashed
-            if (isset($userData['password']) && strlen($userData['password']) < 60) {
-                $userData['password'] = password_hash($userData['password'], PASSWORD_DEFAULT);
+            // Hash plaintext passwords without using password length as a hash-detection heuristic.
+            if (isset($userData['password'])) {
+                $passwordInfo = password_get_info((string)$userData['password']);
+                if (($passwordInfo['algoName'] ?? 'unknown') === 'unknown') {
+                    $userData['password'] = password_hash((string)$userData['password'], PASSWORD_DEFAULT);
+                }
             }
             
+            // Users that are not explicitly assigned to an inviter's tenant become
+            // the root account of their own isolated tenant.
+            if (!isset($userData['tenant_id']) || !is_scalar($userData['tenant_id']) || (string)$userData['tenant_id'] === '') {
+                if (!isset($userData['_id'])) {
+                    $userData['_id'] = new ObjectId();
+                }
+                $userData['tenant_id'] = (string)$userData['_id'];
+            }
+
+            if (array_key_exists('email', $userData) && trim((string)$userData['email']) === '') {
+                unset($userData['email']);
+            }
+
             $userData['created_at'] = new \MongoDB\BSON\UTCDateTime();
             
             $result = $this->collection->insertOne($userData);
@@ -121,11 +136,15 @@ class User
     public function update(string $id, array $userData): bool
     {
         try {
-            // Hash password if being updated
-            if (isset($userData['password']) && strlen($userData['password']) < 60) {
-                $userData['password'] = password_hash($userData['password'], PASSWORD_DEFAULT);
+            // Hash plaintext passwords without using password length as a hash-detection heuristic.
+            if (isset($userData['password'])) {
+                $passwordInfo = password_get_info((string)$userData['password']);
+                if (($passwordInfo['algoName'] ?? 'unknown') === 'unknown') {
+                    $userData['password'] = password_hash((string)$userData['password'], PASSWORD_DEFAULT);
+                }
             }
             
+            unset($userData['_id'], $userData['tenant_id'], $userData['access_level'], $userData['role']);
             $userData['updated_at'] = new \MongoDB\BSON\UTCDateTime();
             
             $result = $this->collection->updateOne(

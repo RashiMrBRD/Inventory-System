@@ -8,6 +8,7 @@ require_once __DIR__ . '/../../../vendor/autoload.php';
 
 use App\Controller\AuthController;
 use App\Helper\CurrencyHelper;
+use App\Helper\HtmlHelper;
 use App\Model\Order;
 
 $authController = new AuthController();
@@ -432,12 +433,12 @@ label[data-required="true"]::after {
     </thead>
     <tbody id="ordersTableBody">
       <?php foreach ($orders as $order): ?>
-      <tr data-order-id="<?php echo $order['id']; ?>">
+      <tr data-order-id="<?php echo HtmlHelper::escape($order['id']); ?>">
         <td class="checkbox-column" style="display: none;">
-          <input type="checkbox" class="order-checkbox" value="<?php echo $order['id']; ?>" onchange="updateBatchToolbar()" style="cursor: pointer;">
+          <input type="checkbox" class="order-checkbox" value="<?php echo HtmlHelper::escape($order['id']); ?>" onchange="updateBatchToolbar()" style="cursor: pointer;">
         </td>
         <td class="font-mono font-medium"><?php echo htmlspecialchars($order['order_number'] ?? $order['id']); ?></td>
-        <td><span class="badge <?php echo $order['type'] === 'Sales' ? 'badge-success' : 'badge-default'; ?>"><?php echo $order['type']; ?></span></td>
+        <td><span class="badge <?php echo $order['type'] === 'Sales' ? 'badge-success' : 'badge-default'; ?>"><?php echo HtmlHelper::escape($order['type'] ?? 'Unknown'); ?></span></td>
         <td class="font-medium"><?php echo htmlspecialchars($order['customer']); ?></td>
         <td><?php echo date('M d, Y', strtotime($order['date'])); ?></td>
         <td><?php 
@@ -463,28 +464,28 @@ label[data-required="true"]::after {
           <?php
           $badges = ['draft' => 'badge-secondary', 'pending' => 'badge-warning', 'processing' => 'badge-default', 'shipped' => 'badge-success', 'received' => 'badge-success'];
           ?>
-          <span class="badge <?php echo $badges[$order['status']] ?? 'badge-default'; ?>"><?php echo ucfirst($order['status']); ?></span>
+          <span class="badge <?php echo HtmlHelper::escape($badges[$order['status']] ?? 'badge-default'); ?>"><?php echo HtmlHelper::escape(ucfirst((string)($order['status'] ?? 'pending'))); ?></span>
         </td>
         <td>
           <div class="flex gap-1">
-            <button class="btn btn-ghost btn-sm" onclick="viewOrder('<?php echo $order['id']; ?>')" title="View Details">
+            <button class="btn btn-ghost btn-sm" onclick="viewOrder(<?php echo HtmlHelper::jsArgument($order['id']); ?>)" title="View Details">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <path d="M1 12C1 12 5 4 12 4C19 4 23 12 23 12C23 12 19 20 12 20C5 20 1 12 1 12Z" stroke="currentColor" stroke-width="2"/>
                 <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/>
               </svg>
             </button>
-            <button class="btn btn-ghost btn-sm" onclick="printOrder('<?php echo $order['id']; ?>')" title="Print/PDF">
+            <button class="btn btn-ghost btn-sm" onclick="printOrder(<?php echo HtmlHelper::jsArgument($order['id']); ?>)" title="Print/PDF">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
                 <path d="M6 9V2H18V9M6 18H4C3.46957 18 2.96086 17.7893 2.58579 17.4142C2.21071 17.0391 2 16.5304 2 16V11C2 10.4696 2.21071 9.96086 2.58579 9.58579C2.96086 9.21071 3.46957 9 4 9H20C20.5304 9 21.0391 9.21071 21.4142 9.58579C21.7893 9.96086 22 10.4696 22 11V16C22 16.5304 21.7893 17.0391 21.4142 17.4142C21.0391 17.7893 20.5304 18 20 18H18M6 14H18V22H6V14Z" stroke="currentColor" stroke-width="2"/>
               </svg>
             </button>
-            <button class="btn btn-ghost btn-sm" onclick="emailOrder('<?php echo $order['id']; ?>')" title="<?php echo $smtpConfigured ? 'Email' : 'SMTP not configured'; ?>" <?php if (!$smtpConfigured): ?>disabled style="opacity: 0.5; cursor: not-allowed;"<?php endif; ?>>
+            <button class="btn btn-ghost btn-sm" onclick="emailOrder(<?php echo HtmlHelper::jsArgument($order['id']); ?>)" title="<?php echo $smtpConfigured ? 'Email' : 'SMTP not configured'; ?>" <?php if (!$smtpConfigured): ?>disabled style="opacity: 0.5; cursor: not-allowed;"<?php endif; ?>>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
                 <path d="M22 6l-10 7L2 6"/>
               </svg>
             </button>
-            <button class="btn btn-ghost btn-sm" onclick="showMoreActions('<?php echo $order['id']; ?>', '<?php echo $order['status']; ?>')" title="More Actions">
+            <button class="btn btn-ghost btn-sm" onclick="showMoreActions(<?php echo HtmlHelper::jsArgument($order['id']); ?>, <?php echo HtmlHelper::jsArgument($order['status'] ?? ''); ?>)" title="More Actions">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="1" fill="currentColor"/>
                 <circle cx="12" cy="5" r="1" fill="currentColor"/>
@@ -915,7 +916,7 @@ label[data-required="true"]::after {
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem;">
               <div>
                 <label style="display: block; font-size: 0.875rem; font-weight: 600; color: hsl(222 47% 17%); margin-bottom: 0.5rem; letter-spacing: -0.01em;">Order Number</label>
-                <input type="text" name="order_number" value="ORD-<?php echo date('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT); ?>" style="width: 100%; padding: 0.75rem 0.875rem; border: 1.5px solid hsl(214 20% 88%); border-radius: 8px; font-family: monospace; font-size: 0.875rem; transition: all 0.2s;">
+                <input type="text" name="order_number" value="" placeholder="Auto-generated if blank" style="width: 100%; padding: 0.75rem 0.875rem; border: 1.5px solid hsl(214 20% 88%); border-radius: 8px; font-family: monospace; font-size: 0.875rem; transition: all 0.2s;">
               </div>
               <div>
                 <label data-required="true" style="display: block; font-size: 0.875rem; font-weight: 600; color: hsl(222 47% 17%); margin-bottom: 0.5rem; letter-spacing: -0.01em;">Order Date</label>
@@ -1112,7 +1113,7 @@ const itemsPerPage = 3;
 let initialFormState = null;
 
 // Currency from settings
-const ORDER_CURRENCY = '<?php echo CurrencyHelper::getCurrentCurrency(); ?>';
+const ORDER_CURRENCY = <?php echo json_encode((string)CurrencyHelper::getCurrentCurrency(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 function getCurrencySymbol(currencyCode) {
   const symbols = {
     'USD': '$', 'EUR': '€', 'GBP': '£', 'JPY': '¥', 'CNY': '¥',
@@ -1128,7 +1129,7 @@ function getCurrencySymbol(currencyCode) {
 const ORDER_CURRENCY_SYMBOL = getCurrencySymbol(ORDER_CURRENCY);
 
 // Table sorting and pagination
-const originalOrdersData = <?php echo json_encode($orders); ?>; // Immutable original data
+const originalOrdersData = <?php echo json_encode($orders, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>; // Immutable original data
 let ordersData = [...originalOrdersData]; // Working copy for display
 let tableSortColumn = null;
 let tableSortDirection = 'asc';
@@ -1244,6 +1245,10 @@ function createOrderRow(order) {
     'received': 'badge-success'
   };
   const statusBadge = badges[order.status] || 'badge-default';
+  const statusText = String(order.status || 'pending');
+  const statusLabel = statusText.charAt(0).toUpperCase() + statusText.slice(1);
+  const orderIdArg = escapeInlineJsArgument(order.id);
+  const orderStatusArg = escapeInlineJsArgument(statusText);
   
   // Format currency
   const formatCurrency = (amount) => {
@@ -1252,11 +1257,11 @@ function createOrderRow(order) {
   
   tr.innerHTML = `
     <td class="checkbox-column" style="display: none;">
-      <input type="checkbox" class="order-checkbox" value="${order.id}" onchange="updateBatchToolbar()" style="cursor: pointer;">
+      <input type="checkbox" class="order-checkbox" value="${escapeHtml(order.id)}" onchange="updateBatchToolbar()" style="cursor: pointer;">
     </td>
-    <td class="font-mono font-medium">${order.order_number || order.id}</td>
-    <td><span class="badge ${order.type === 'Sales' ? 'badge-success' : 'badge-default'}">${order.type}</span></td>
-    <td class="font-medium">${order.customer || ''}</td>
+    <td class="font-mono font-medium">${escapeHtml(order.order_number || order.id)}</td>
+    <td><span class="badge ${order.type === 'Sales' ? 'badge-success' : 'badge-default'}">${escapeHtml(order.type || 'Unknown')}</span></td>
+    <td class="font-medium">${escapeHtml(order.customer || '')}</td>
     <td>${formatDate(orderDate)}</td>
     <td>${formatDate(dueDate)}</td>
     <td class="font-semibold">${formatCurrency(order.total)}</td>
@@ -1269,28 +1274,28 @@ function createOrderRow(order) {
       </div>
     </td>
     <td>
-      <span class="badge ${statusBadge}">${order.status.charAt(0).toUpperCase() + order.status.slice(1)}</span>
+      <span class="badge ${escapeHtml(statusBadge)}">${escapeHtml(statusLabel)}</span>
     </td>
     <td>
       <div class="flex gap-1">
-        <button class="btn btn-ghost btn-sm" onclick="viewOrder('${order.id}')" title="View Details">
+        <button class="btn btn-ghost btn-sm" onclick="viewOrder(${orderIdArg})" title="View Details">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
             <path d="M1 12C1 12 5 4 12 4C19 4 23 12 23 12C23 12 19 20 12 20C5 20 1 12 1 12Z" stroke="currentColor" stroke-width="2"/>
             <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/>
           </svg>
         </button>
-        <button class="btn btn-ghost btn-sm" onclick="printOrder('${order.id}')" title="Print/PDF">
+        <button class="btn btn-ghost btn-sm" onclick="printOrder(${orderIdArg})" title="Print/PDF">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
             <path d="M6 9V2H18V9M6 18H4C3.46957 18 2.96086 17.7893 2.58579 17.4142C2.21071 17.0391 2 16.5304 2 16V11C2 10.4696 2.21071 9.96086 2.58579 9.58579C2.96086 9.21071 3.46957 9 4 9H20C20.5304 9 21.0391 9.21071 21.4142 9.58579C21.7893 9.96086 22 10.4696 22 11V16C22 16.5304 21.7893 17.0391 21.4142 17.4142C21.0391 17.7893 20.5304 18 20 18H18M6 14H18V22H6V14Z" stroke="currentColor" stroke-width="2"/>
           </svg>
         </button>
-        <button class="btn btn-ghost btn-sm" onclick="emailOrder('${order.id}')" title="Email">
+        <button class="btn btn-ghost btn-sm" onclick="emailOrder(${orderIdArg})" title="Email">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
             <path d="M22 6l-10 7L2 6"/>
           </svg>
         </button>
-        <button class="btn btn-ghost btn-sm" onclick="showMoreActions('${order.id}', '${order.status}')" title="More Actions">
+        <button class="btn btn-ghost btn-sm" onclick="showMoreActions(${orderIdArg}, ${orderStatusArg})" title="More Actions">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="1" fill="currentColor"/>
             <circle cx="12" cy="5" r="1" fill="currentColor"/>
@@ -2291,7 +2296,7 @@ async function viewOrder(orderId) {
   Toast.info('Loading order details...');
   
   try {
-    const response = await fetch(`api/orders.php?id=${orderId}`);
+    const response = await fetch(`api/orders.php?id=${encodeURIComponent(orderId)}`);
     const result = await response.json();
     
     if (result.success && result.data) {
@@ -2328,7 +2333,8 @@ function populateViewOrderModal(order, orderId) {
   
   // Status badge
   const statusElem = document.getElementById('viewOrderStatus');
-  statusElem.textContent = order.status.charAt(0).toUpperCase() + order.status.slice(1);
+  const modalStatusText = String(order.status || 'pending');
+  statusElem.textContent = modalStatusText.charAt(0).toUpperCase() + modalStatusText.slice(1);
   const statusClasses = { 'draft': 'badge-secondary', 'pending': 'badge-warning', 'processing': 'badge-default', 'shipped': 'badge-success', 'delivered': 'badge-success', 'cancelled': 'badge-danger' };
   statusElem.className = `badge ${statusClasses[order.status] || 'badge-default'}`;
   
@@ -2353,7 +2359,7 @@ function populateViewOrderModal(order, orderId) {
     let itemsHTML = '<table style="width: 100%; border-collapse: collapse; font-size: 0.75rem;"><thead><tr style="border-bottom: 2px solid hsl(214 80% 75%);"><th style="padding: 0.5rem 0; text-align: left; font-size: 0.625rem; font-weight: 700; color: hsl(214 95% 25%); text-transform: uppercase; letter-spacing: 0.05em;">Description</th><th style="padding: 0.5rem 0; text-align: center; font-size: 0.625rem; font-weight: 700; color: hsl(214 95% 25%); text-transform: uppercase;">Qty</th><th style="padding: 0.5rem 0; text-align: right; font-size: 0.625rem; font-weight: 700; color: hsl(214 95% 25%); text-transform: uppercase;">Price</th><th style="padding: 0.5rem 0; text-align: right; font-size: 0.625rem; font-weight: 700; color: hsl(214 95% 25%); text-transform: uppercase;">Total</th></tr></thead><tbody>';
     
     order.items.forEach(item => {
-      itemsHTML += `<tr style="border-bottom: 1px solid hsl(214 80% 88%);"><td style="padding: 0.5rem 0; color: hsl(214 95% 20%); font-weight: 600;">${item.description || 'N/A'}</td><td style="padding: 0.5rem 0; text-align: center; font-family: monospace; font-weight: 600; color: hsl(214 95% 20%);">${item.quantity || 0}</td><td style="padding: 0.5rem 0; text-align: right; font-family: monospace; font-weight: 600; color: hsl(214 95% 20%);">${ORDER_CURRENCY_SYMBOL}${parseFloat(item.unit_price || 0).toFixed(2)}</td><td style="padding: 0.5rem 0; text-align: right; font-family: monospace; font-weight: 700; color: hsl(214 95% 20%); font-size: 0.8125rem;">${ORDER_CURRENCY_SYMBOL}${parseFloat(item.total || 0).toFixed(2)}</td></tr>`;
+      itemsHTML += `<tr style="border-bottom: 1px solid hsl(214 80% 88%);"><td style="padding: 0.5rem 0; color: hsl(214 95% 20%); font-weight: 600;">${escapeHtml(item.description || 'N/A')}</td><td style="padding: 0.5rem 0; text-align: center; font-family: monospace; font-weight: 600; color: hsl(214 95% 20%);">${parseFloat(item.quantity || 0)}</td><td style="padding: 0.5rem 0; text-align: right; font-family: monospace; font-weight: 600; color: hsl(214 95% 20%);">${ORDER_CURRENCY_SYMBOL}${parseFloat(item.unit_price || 0).toFixed(2)}</td><td style="padding: 0.5rem 0; text-align: right; font-family: monospace; font-weight: 700; color: hsl(214 95% 20%); font-size: 0.8125rem;">${ORDER_CURRENCY_SYMBOL}${parseFloat(item.total || 0).toFixed(2)}</td></tr>`;
     });
     
     itemsHTML += '</tbody></table>';
@@ -2390,7 +2396,7 @@ function printOrder(orderId) {
     }
     
     // Find the order row to get details for the title
-    const row = document.querySelector(`tr[data-order-id="${orderId}"]`);
+    const row = document.querySelector(`tr[data-order-id="${CSS.escape(orderId)}"]`);
     let orderNumber = orderId;
     let customerName = '';
     
@@ -2444,7 +2450,7 @@ async function emailOrder(orderId) {
   
   // Fetch order data to get details
   try {
-    const response = await fetch(`api/orders.php?id=${orderId}`);
+    const response = await fetch(`api/orders.php?id=${encodeURIComponent(orderId)}`);
     const result = await response.json();
     
     if (!result.success || !result.data) {
@@ -2777,7 +2783,7 @@ function handleOrderAction(action) {
     case 'delete':
       if (confirm('Delete this order?\n\nThis action cannot be undone. All order data will be permanently removed.')) {
         console.log('🗑️ Deleting order:', currentOrderId);
-        fetch('api/orders.php?id=' + currentOrderId, {
+        fetch('api/orders.php?id=' + encodeURIComponent(currentOrderId), {
           method: 'DELETE',
           headers: { 'Content-Type': 'application/json' }
         })

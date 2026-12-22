@@ -3,8 +3,10 @@
 namespace App\Model;
 
 use App\Service\DatabaseService;
+use App\Service\DocumentSequenceService;
 use MongoDB\Collection;
 use MongoDB\BSON\ObjectId;
+use App\Security\TenantScope;
 
 class Project
 {
@@ -29,16 +31,12 @@ class Project
         $user = (new User())->findById($userId);
         $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
 
-        // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
 
         $options = array_merge([
             'sort' => ['created_at' => -1],
             'limit' => 500
         ], $options);
-        $cursor = $this->collection->find($filter, $options);
+        $cursor = $this->collection->find(TenantScope::scopedFilter($filter), $options);
         $out = [];
         foreach ($cursor as $doc) { $out[] = (array)$doc; }
         return $out;
@@ -55,14 +53,14 @@ class Project
     {
         $regex = new \MongoDB\BSON\Regex($query, 'i');
         
-        $items = $this->collection->find([
+        $items = $this->collection->find(TenantScope::scopedFilter([
             '$or' => [
                 ['name' => $regex],
                 ['client' => $regex],
                 ['description' => $regex],
                 ['status' => $regex]
             ]
-        ])->toArray();
+        ]))->toArray();
         
         return array_map(function($item) {
             return (array)$item;
@@ -72,11 +70,17 @@ class Project
     public function getById(string $id): ?array
     {
         try {
-            $doc = $this->collection->findOne(['_id' => new ObjectId($id)]);
+            $doc = $this->collection->findOne(TenantScope::scopedIdFilter($id));
             return $doc ? (array)$doc : null;
         } catch (\Exception $e) {
             return null;
         }
+    }
+
+    public function generateProjectId(): string
+    {
+        $prefix = 'PRJ-' . date('Ymd') . '-';
+        return (new DocumentSequenceService())->nextFormatted($this->collection, 'project_id', $prefix, 4);
     }
 
     public function create(array $data): string
@@ -87,7 +91,10 @@ class Project
             throw new \Exception("User not authenticated");
         }
 
-        $data['user_id'] = $userId;
+        $data = TenantScope::stampDocument($data);
+        if (!isset($data['project_id']) || trim((string)$data['project_id']) === '') {
+            $data['project_id'] = $this->generateProjectId();
+        }
         $data['created_at'] = new \MongoDB\BSON\UTCDateTime();
         $data['updated_at'] = new \MongoDB\BSON\UTCDateTime();
         $data['spent'] = $data['spent'] ?? 0;
@@ -98,10 +105,13 @@ class Project
 
     public function update(string $id, array $data): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
+            unset($data['_id'], $data['user_id'], $data['tenant_id']);
             $data['updated_at'] = new \MongoDB\BSON\UTCDateTime();
             $result = $this->collection->updateOne(
-                ['_id' => new ObjectId($id)],
+                TenantScope::scopedIdFilter($id),
                 ['$set' => $data]
             );
             return $result->getModifiedCount() > 0;
@@ -112,8 +122,10 @@ class Project
 
     public function delete(string $id): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
-            $result = $this->collection->deleteOne(['_id' => new ObjectId($id)]);
+            $result = $this->collection->deleteOne(TenantScope::scopedIdFilter($id));
             return $result->getDeletedCount() > 0;
         } catch (\Exception $e) {
             return false;
@@ -140,6 +152,8 @@ class Project
     // Add time entry and calculate billable amount
     public function addTimeEntry(string $projectId, array $timeEntry): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
             $project = $this->getById($projectId);
             if (!$project) return false;
@@ -157,7 +171,7 @@ class Project
 
             // Add to time entries array
             $this->collection->updateOne(
-                ['_id' => new ObjectId($projectId)],
+                TenantScope::scopedIdFilter($projectId),
                 [
                     '$push' => ['time_entries' => $timeEntry],
                     '$inc' => ['spent' => $amount]
@@ -173,6 +187,8 @@ class Project
     // Add expense to project
     public function addExpense(string $projectId, array $expense): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
             $expense['date'] = $expense['date'] ?? date('Y-m-d');
             $expense['amount'] = (float)($expense['amount'] ?? 0);
@@ -181,7 +197,7 @@ class Project
             $expense['created_at'] = new \MongoDB\BSON\UTCDateTime();
 
             $this->collection->updateOne(
-                ['_id' => new ObjectId($projectId)],
+                TenantScope::scopedIdFilter($projectId),
                 [
                     '$push' => ['expenses' => $expense],
                     '$inc' => ['spent' => $expense['amount']]
@@ -289,9 +305,11 @@ class Project
     // Mark time/expenses as invoiced
     public function markAsInvoiced(string $projectId, string $invoiceId): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
             $this->collection->updateOne(
-                ['_id' => new ObjectId($projectId)],
+                TenantScope::scopedIdFilter($projectId),
                 [
                     '$set' => [
                         'time_entries.$[elem].invoiced' => true,
@@ -316,6 +334,8 @@ class Project
     // Create project template
     public function createTemplate(string $projectId, string $templateName): ?string
     {
+        TenantScope::assertCanWrite();
+
         try {
             $project = $this->getById($projectId);
             if (!$project) return null;
@@ -324,12 +344,12 @@ class Project
             unset($project['_id'], $project['project_id'], $project['created_at'], $project['updated_at']);
             unset($project['spent'], $project['time_entries'], $project['expenses']);
 
-            $template = [
+            $template = TenantScope::stampDocument([
                 'name' => $templateName,
                 'template_data' => $project,
                 'created_at' => new \MongoDB\BSON\UTCDateTime(),
                 'is_template' => true
-            ];
+            ]);
 
             $result = $this->collection->insertOne($template);
             return (string)$result->getInsertedId();
@@ -384,15 +404,11 @@ class Project
             return ['total_count' => 0, 'active_count' => 0, 'by_status' => [], 'total_budget' => 0, 'total_spent' => 0, 'budget_utilization' => 0];
         }
 
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-        $baseFilter = $isAdmin ? [] : ['user_id' => $userId];
+        $baseFilter = TenantScope::scopedFilter();
 
         // Single aggregation for project stats
         $pipeline = [];
-        if (!empty($baseFilter)) {
-            $pipeline[] = ['$match' => $baseFilter];
-        }
+        $pipeline[] = ['$match' => $baseFilter];
         $pipeline[] = ['$group' => [
             '_id' => null,
             'total_count' => ['$sum' => 1],
@@ -409,9 +425,7 @@ class Project
 
         // Projects by status
         $statusPipeline = [];
-        if (!empty($baseFilter)) {
-            $statusPipeline[] = ['$match' => $baseFilter];
-        }
+        $statusPipeline[] = ['$match' => $baseFilter];
         $statusPipeline[] = ['$group' => ['_id' => '$status', 'count' => ['$sum' => 1]]];
 
         $statusResult = $this->collection->aggregate($statusPipeline)->toArray();

@@ -5,19 +5,22 @@
  * Features inspired by Xero, QuickBooks, and LedgerSMB
  */
 
-session_start();
+require_once __DIR__ . '/../../../vendor/autoload.php';
+
+\App\Helper\SessionHelper::start();
 
 // Initialize timezone
 require_once __DIR__ . '/../utils/init_timezone.php';
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     header('Location: /login');
     exit;
 }
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
 use App\Controller\AccountingController;
+use App\Helper\HtmlHelper;
 
 $accountingController = new AccountingController();
 $user = $_SESSION['user_id'];
@@ -50,6 +53,12 @@ function formatMoney($amount, $symbol) {
 
 // Handle actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!\App\Helper\CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo 'Invalid CSRF token';
+        exit;
+    }
+
     $action = $_POST['action'] ?? '';
     $accountId = $_POST['account_id'] ?? '';
     $accountIds = $_POST['account_ids'] ?? [];
@@ -347,7 +356,7 @@ unset($_SESSION['flash_message'], $_SESSION['flash_type']);
 </div>
 
 <?php if ($flashMessage): ?>
-<div class="alert alert-<?php echo $flashType; ?> mb-4">
+<div class="alert alert-<?php echo in_array($flashType, ['success', 'danger', 'error', 'warning', 'info'], true) ? $flashType : 'info'; ?> mb-4">
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M9 12L11 14L15 10M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="currentColor" stroke-width="2"/></svg>
   <span><?php echo htmlspecialchars($flashMessage); ?></span>
 </div>
@@ -464,7 +473,7 @@ if (empty($groupedAccounts)):
         </colgroup>
         <thead>
           <tr>
-            <th><input type="checkbox" class="select-all-type" data-type="<?php echo $type; ?>" onchange="toggleSelectType(this, '<?php echo $type; ?>')"></th>
+            <th><input type="checkbox" class="select-all-type" data-type="<?php echo $type; ?>" onchange="toggleSelectType(this, <?php echo HtmlHelper::jsArgument($type); ?>)"></th>
             <th class="sortable-header" onclick="sortTable('account_code')">Code <span class="sort-icon <?php echo $sortBy === 'account_code' ? 'active' : ''; ?>"><?php echo $sortBy === 'account_code' ? ($sortOrder === 'asc' ? '↑' : '↓') : '↕'; ?></span></th>
             <th class="sortable-header" onclick="sortTable('account_name')">Account Name <span class="sort-icon <?php echo $sortBy === 'account_name' ? 'active' : ''; ?>"><?php echo $sortBy === 'account_name' ? ($sortOrder === 'asc' ? '↑' : '↓') : '↕'; ?></span></th>
             <th class="sortable-header" onclick="sortTable('account_subtype')">Subtype <span class="sort-icon <?php echo $sortBy === 'account_subtype' ? 'active' : ''; ?>"><?php echo $sortBy === 'account_subtype' ? ($sortOrder === 'asc' ? '↑' : '↓') : '↕'; ?></span></th>

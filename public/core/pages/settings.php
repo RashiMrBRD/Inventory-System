@@ -7,9 +7,13 @@
 require_once __DIR__ . '/../../../vendor/autoload.php';
 
 use App\Controller\AuthController;
+use App\Helper\CsrfHelper;
+use App\Service\AppSettingsService;
 use App\Service\CurrencyService;
 use App\Service\FontService;
 use App\Model\User;
+use App\Security\PasswordPolicy;
+use App\Security\TenantScope;
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 
@@ -29,11 +33,10 @@ if (!$user || !is_array($user)) {
 $appConfig = require __DIR__ . '/../../../config/app.php';
 $smtpConfigured = !empty($appConfig['mail']['host']) && !empty($appConfig['mail']['username']);
 
-// Use session value for allow_registration if set (after save), otherwise use config value
-$allowRegistration = $_SESSION['allow_registration'] ?? $appConfig['security']['allow_registration'];
+$allowRegistration = (bool)($appConfig['security']['allow_registration'] ?? false);
 
 // Check if current user is admin
-$isAdmin = ($user['access_level'] ?? 'user') === 'admin';
+$isAdmin = TenantScope::isAdmin();
 
 // Get current timezone (from session first, then user database, then default to system/UTC)
 $currentTimezone = $_SESSION['timezone'] ?? $user['timezone'] ?? date_default_timezone_get();
@@ -275,25 +278,47 @@ $availableFonts = [
 $availableFonts = array_merge($availableFonts, $customFonts);
 
 // Handle form submission
-// Check if user is using demo credentials
-$isDemoUser = (isset($user['username']) && $user['username'] === 'admin' && isset($_POST['verify_demo']));
-if (!$isDemoUser && isset($user['username']) && $user['username'] === 'admin') {
-    // Verify if this is actually the demo account by checking password
-    $testUser = $authController->login('admin', 'admin123');
-    $isDemoUser = $testUser['success'] ?? false;
-}
-
-// Load app config
-$appConfig = require __DIR__ . '/../../../config/app.php';
-
 $host = $_SERVER['HTTP_HOST'] ?? '';
 $hostOnly = parse_url('http://' . $host, PHP_URL_HOST) ?: $host;
-$isDemoDomain = (strpos($hostOnly, $appConfig['security']['access_control']['demo_domain']) === 0);
+$isDemoDomain = (bool)($appConfig['security']['demo_mode'] ?? false);
+
+// Demo restrictions are based on explicit account metadata or the public demo account on the demo domain.
+// Never re-authenticate with default credentials here: doing so mutates the current session and rate-limit state.
+$isDemoUser = (bool)($user['is_demo'] ?? false)
+    || ((($user['username'] ?? '') === 'admin') && $isDemoDomain);
 
 $message = '';
 $messageType = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo 'Invalid CSRF token';
+        exit;
+    }
+
+    $action = (string)($_POST['action'] ?? '');
+    $adminOnlyActions = [
+        'upload_font',
+        'delete_font',
+        'update_smtp',
+        'test_smtp',
+        'update_security',
+    ];
+
+    if (in_array($action, $adminOnlyActions, true) && !$isAdmin) {
+        if ($action === 'test_smtp') {
+            http_response_code(403);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Administrator access required']);
+        } else {
+            $_SESSION['flash_message'] = 'Administrator access required';
+            $_SESSION['flash_type'] = 'error';
+            header('Location: settings');
+        }
+        exit();
+    }
+
     if (isset($_POST['action']) && $_POST['action'] === 'update_profile') {
         $username = trim($_POST['username'] ?? '');
         $email = trim($_POST['email'] ?? '');
@@ -361,11 +386,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     } else
     if (isset($_POST['action']) && $_POST['action'] === 'update_currency') {
-        $selectedCurrency = $_POST['currency'] ?? 'PHP';
-        $_SESSION['currency'] = $selectedCurrency;
-        $currentCurrency = $selectedCurrency;
-        $message = 'Currency updated to ' . CurrencyService::getCurrency($selectedCurrency)['name'];
-        $messageType = 'success';
+        $selectedCurrency = strtoupper((string)($_POST['currency'] ?? 'PHP'));
+        if (!CurrencyService::isValidCurrency($selectedCurrency)) {
+            $message = 'Unsupported currency selected';
+            $messageType = 'danger';
+        } else {
+            $_SESSION['currency'] = $selectedCurrency;
+            $currentCurrency = $selectedCurrency;
+            $message = 'Currency updated to ' . CurrencyService::getCurrency($selectedCurrency)['name'];
+            $messageType = 'success';
+        }
     } elseif (isset($_POST['action']) && $_POST['action'] === 'update_timezone') {
         $selectedTimezone = $_POST['timezone'] ?? 'UTC';
         // Validate timezone
@@ -412,40 +442,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['flash_type'] = 'error';
             $_SESSION['active_settings_tab'] = 'tab-security';
         } else {
-            // Update config file
-            $configFile = __DIR__ . '/../../../config/app.php';
-            $configContent = file_get_contents($configFile);
+            try {
+                (new AppSettingsService())->replaceBooleans([
+                    'allow_registration' => $allowRegistration,
+                    'allow_invitations' => $allowInvitations,
+                ]);
 
-            // Update allow_registration setting
-            $configContent = preg_replace(
-                "/'allow_registration'\s*=>\s*(true|false)/",
-                "'allow_registration' => " . ($allowRegistration ? 'true' : 'false'),
-                $configContent
-            );
-
-            // Update allow_invitations setting
-            $configContent = preg_replace(
-                "/'allow_invitations'\s*=>\s*(true|false)/",
-                "'allow_invitations' => " . ($allowInvitations ? 'true' : 'false'),
-                $configContent
-            );
-
-            if (file_put_contents($configFile, $configContent)) {
-                // Clear PHP opcode cache for the config file
-                if (function_exists('opcache_invalidate')) {
-                    opcache_invalidate($configFile, true);
-                }
-                if (function_exists('opcache_reset')) {
-                    opcache_reset();
-                }
-
-                // Store in session for immediate UI update
-                $_SESSION['allow_registration'] = $allowRegistration;
-                $_SESSION['allow_invitations'] = $allowInvitations;
                 $_SESSION['flash_message'] = 'Security settings updated successfully';
                 $_SESSION['flash_type'] = 'success';
                 $_SESSION['active_settings_tab'] = 'tab-security';
-            } else {
+            } catch (Throwable $e) {
+                error_log('Failed to update application security settings: ' . $e->getMessage());
                 $_SESSION['flash_message'] = 'Failed to update security settings';
                 $_SESSION['flash_type'] = 'error';
                 $_SESSION['active_settings_tab'] = 'tab-security';
@@ -474,10 +481,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['active_settings_tab'] = 'tab-security';
             } elseif ($newPassword !== $confirmPassword) {
                 $_SESSION['flash_message'] = 'New passwords do not match';
-                $_SESSION['flash_type'] = 'error';
-                $_SESSION['active_settings_tab'] = 'tab-security';
-            } elseif (strlen($newPassword) < 6) {
-                $_SESSION['flash_message'] = 'New password must be at least 6 characters';
                 $_SESSION['flash_type'] = 'error';
                 $_SESSION['active_settings_tab'] = 'tab-security';
             } else {
@@ -645,88 +648,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: settings.php');
         exit();
     } elseif (isset($_POST['action']) && $_POST['action'] === 'update_smtp') {
-        // SMTP Configuration Update
-        $smtpHost = trim($_POST['smtp_host'] ?? '');
-        $smtpPort = trim($_POST['smtp_port'] ?? '587');
-        $smtpUsername = trim($_POST['smtp_username'] ?? '');
-        $smtpPassword = $_POST['smtp_password'] ?? '';
-        $smtpEncryption = $_POST['smtp_encryption'] ?? 'tls';
-        $smtpFromAddress = trim($_POST['smtp_from_address'] ?? '');
-        $smtpFromName = trim($_POST['smtp_from_name'] ?? '');
-        
-        // If password is blank, keep the existing password from config
-        if (empty($smtpPassword) && !empty($appConfig['mail']['password'])) {
-            $smtpPassword = $appConfig['mail']['password'];
-        }
-        
-        $smtpTestData = [
-            'host' => $smtpHost,
-            'port' => intval($smtpPort),
-            'username' => $smtpUsername,
-            'password_hash' => hash('sha256', (string)$smtpPassword),
-            'encryption' => $smtpEncryption,
-            'from_address' => $smtpFromAddress,
-            'from_name' => $smtpFromName,
-        ];
-        $smtpTestHash = hash('sha256', json_encode($smtpTestData, JSON_UNESCAPED_SLASHES));
-        $smtpLastTestHash = $_SESSION['smtp_last_test_hash'] ?? '';
-        $smtpLastTestTime = (int)($_SESSION['smtp_last_test_time'] ?? 0);
-        $smtpTestValid = !empty($smtpLastTestHash)
-            && $smtpLastTestHash === $smtpTestHash
-            && $smtpLastTestTime > 0
-            && (time() - $smtpLastTestTime) <= 900;
-        
-        // Validate required fields
-        if (empty($smtpHost) || empty($smtpUsername) || empty($smtpFromAddress)) {
-            $_SESSION['flash_message'] = 'SMTP Host, Username, and From Address are required';
-            $_SESSION['flash_type'] = 'error';
-            $_SESSION['active_settings_tab'] = 'tab-system';
-            header('Location: settings');
-            exit();
-        } elseif (!$smtpTestValid) {
-            $_SESSION['flash_message'] = 'Please send a successful test email before saving SMTP configuration.';
-            $_SESSION['flash_type'] = 'error';
-            $_SESSION['active_settings_tab'] = 'tab-system';
-            header('Location: settings');
-            exit();
-        } else {
-            // Update config/app.php file
-            $configPath = __DIR__ . '/../../../config/app.php';
-            $configContent = file_get_contents($configPath);
-            
-            // Build new mail configuration with getenv() structure
-            $newMailConfig = "    'mail' => [\n";
-            $newMailConfig .= "        'driver' => getenv('MAIL_DRIVER') ?: 'smtp', // smtp, sendmail, mailgun, etc\n";
-            $newMailConfig .= "        'host' => getenv('MAIL_HOST') ?: '" . addslashes($smtpHost) . "',\n";
-            $newMailConfig .= "        'port' => getenv('MAIL_PORT') ?: " . intval($smtpPort) . ",\n";
-            $newMailConfig .= "        'username' => getenv('MAIL_USERNAME') ?: '" . addslashes($smtpUsername) . "',\n";
-            $newMailConfig .= "        'password' => getenv('MAIL_PASSWORD') ?: '" . addslashes($smtpPassword) . "',\n";
-            $newMailConfig .= "        'encryption' => getenv('MAIL_ENCRYPTION') ?: '" . addslashes($smtpEncryption) . "',\n";
-            $newMailConfig .= "        'from' => [\n";
-            $newMailConfig .= "            'address' => getenv('MAIL_FROM_ADDRESS') ?: '" . addslashes($smtpFromAddress) . "',\n";
-            $newMailConfig .= "            'name' => getenv('MAIL_FROM_NAME') ?: '" . addslashes($smtpFromName) . "'\n";
-            $newMailConfig .= "        ]\n";
-            $newMailConfig .= "    ]";
-            
-            // Replace the mail configuration section
-            // Match the entire 'mail' => [...] block including nested arrays
-            $pattern = "/'mail'\s*=>\s*\[\s*(?:[^[\]]*|\[(?:[^[\]]*|\[[^\]]*\])*\])*\s*\]/s";
-            $configContent = preg_replace($pattern, $newMailConfig, $configContent);
-            
-            // Write back to file
-            if (file_put_contents($configPath, $configContent)) {
-                $_SESSION['flash_message'] = 'SMTP configuration updated successfully. Email features are now enabled!';
-                $_SESSION['flash_type'] = 'success';
-                $_SESSION['active_settings_tab'] = 'tab-system';
-            } else {
-                $_SESSION['flash_message'] = 'Failed to update SMTP configuration. Check file permissions for config/app.php.';
-                $_SESSION['flash_type'] = 'error';
-                $_SESSION['active_settings_tab'] = 'tab-system';
-            }
-            
-            header('Location: settings');
-            exit();
-        }
+        // SMTP credentials are secrets and must not be written into application source files.
+        // Configure them through the deployment environment instead.
+        $_SESSION['flash_message'] = 'SMTP settings are read-only in the application. Configure MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD, MAIL_ENCRYPTION, MAIL_FROM_ADDRESS, and MAIL_FROM_NAME as environment variables, then restart the application.';
+        $_SESSION['flash_type'] = 'error';
+        $_SESSION['active_settings_tab'] = 'tab-system';
+        header('Location: settings');
+        exit();
     } elseif (isset($_POST['action']) && $_POST['action'] === 'test_smtp') {
         // SMTP Connection Test
         header('Content-Type: application/json');
@@ -1478,7 +1406,7 @@ ob_start();
                 <?php endif; ?>
               </div>
 
-              <?php if (in_array($currentRole, ['admin', 'user']) && ($appConfig['security']['allow_invitations'] ?? false)): ?>
+              <?php if (($currentRole === 'admin' || ($user['access_level'] ?? 'user') === 'admin') && ($appConfig['security']['allow_invitations'] ?? false)): ?>
               <a href="#" onclick="openInviteModal(); return false;" style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.5rem 1rem; background-color: var(--color-primary); color: white; border-radius: var(--radius-md); text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: all 0.2s;" onmouseover="this.style.backgroundColor='hsl(214 95% 40%)'" onmouseout="this.style.backgroundColor='var(--color-primary)'">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M16 21V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v16l4-2 4 2 4-2 4 2zM10 7h4M10 11h4"/>
@@ -2197,7 +2125,7 @@ ob_start();
                     </svg>
                   </span>
                 </div>
-                <div style="padding: 0.5rem 0.625rem; background: var(--bg-secondary); border-radius: var(--radius-md); border: 1px solid var(--border-color); font-family: <?php echo $fontInfo['stack']; ?>; font-size: 0.9375rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                <div style="padding: 0.5rem 0.625rem; background: var(--bg-secondary); border-radius: var(--radius-md); border: 1px solid var(--border-color); font-family: <?php echo htmlspecialchars($fontInfo['stack']); ?>; font-size: 0.9375rem; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                   <?php echo htmlspecialchars($fontInfo['sample']); ?>
                 </div>
               </label>
@@ -2349,7 +2277,7 @@ ob_start();
             </div>
             <form method="POST" style="margin: 0;" class="font-delete-form" data-confirm-message="Are you sure you want to delete this font?">
               <input type="hidden" name="action" value="delete_font">
-              <input type="hidden" name="font_id" value="<?php echo $fontInfo['id']; ?>">
+              <input type="hidden" name="font_id" value="<?php echo htmlspecialchars((string)$fontInfo['id']); ?>">
               <button type="submit" class="btn btn-danger btn-sm" style="padding: 0.375rem 0.75rem;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
@@ -2425,7 +2353,7 @@ ob_start();
             placeholder="Enter new password"
             <?php echo $isDemoUser ? 'disabled style="opacity: 0.6; cursor: not-allowed;"' : ''; ?>
             required
-            minlength="6"
+            minlength="<?php echo PasswordPolicy::MINIMUM_LENGTH; ?>"
           >
         </div>
 
@@ -2710,26 +2638,6 @@ ob_start();
     </div>
   </div>
 
-  <!-- Danger Zone -->
-  <div class="card" style="margin-top: 2rem; border: 2px solid var(--color-danger);">
-    <div class="card-header">
-      <h3 class="card-title" style="color: var(--color-danger);">Danger Zone</h3>
-      <p class="card-description">Irreversible and destructive actions</p>
-    </div>
-    <div class="card-content">
-      <div style="display: flex; align-items: center; justify-content: space-between; padding: 1rem; background: hsl(0 86% 97%); border-radius: var(--radius-md);">
-        <div>
-          <p class="font-semibold">Clear All Data</p>
-          <p class="text-sm text-secondary">Permanently delete all inventory data</p>
-        </div>
-        <button type="button" class="btn btn-danger" data-action="clear-all-data">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-            <path d="M3 6H5H21M19 6V20C19 20.5304 18.7893 21.0391 18.4142 21.4142C18.0391 21.7893 17.5304 22 17 22H7C6.46957 22 5.96086 21.7893 5.58579 21.4142C5.21071 21.0391 5 20.5304 5 20V6M8 6V4C8 3.46957 8.21071 2.96086 8.58579 2.58579C8.96086 2.21071 9.46957 2 10 2H14C14.5304 2 15.0391 2.21071 15.4142 2.58579C15.7893 2.96086 16 3.46957 16 4V6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-          </svg>
-        Clear All Data
-      </button>
-    </div>
-  </div>
 </div>
 </div>
 
@@ -3014,8 +2922,8 @@ ob_start();
 // Display flash message on page load
 document.addEventListener('DOMContentLoaded', function() {
   <?php if (isset($_SESSION['flash_message'])): ?>
-    const flashMessage = <?php echo json_encode($_SESSION['flash_message']); ?>;
-    const flashType = <?php echo json_encode($_SESSION['flash_type']); ?>;
+    const flashMessage = <?php echo json_encode($_SESSION['flash_message'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+    const flashType = <?php echo json_encode($_SESSION['flash_type'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
     
     // Display toast notification
     if (typeof Toast !== 'undefined') {
@@ -3050,7 +2958,7 @@ document.addEventListener('DOMContentLoaded', function() {
 // THEME HANDLING FUNCTIONS
 // ============================================
 
-let previousThemeSelection = '<?php echo $currentTheme; ?>'; // Track previous theme
+let previousThemeSelection = <?php echo json_encode((string)$currentTheme, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>; // Track previous theme
 let pendingThemeSelection = null;
 
 // Initialize theme form submission handler
@@ -3506,7 +3414,7 @@ document.addEventListener('DOMContentLoaded', function() {
   // Check sessionStorage first (from tab clicks) - this is the most recent user action
   const storedTab = sessionStorage.getItem('activeSettingsTab');
   // Then check PHP session (from form submission)
-  const phpActiveTab = '<?php echo $_SESSION["active_settings_tab"] ?? ""; ?>';
+  const phpActiveTab = <?php echo json_encode((string)($_SESSION["active_settings_tab"] ?? ""), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
   
   // Determine which tab to activate
   let activeTab = 'profile'; // default
@@ -3636,8 +3544,8 @@ style.textContent = `
 document.head.appendChild(style);
 
 // Currency data for JavaScript
-const currencyData = <?php echo json_encode($currencies); ?>;
-const detectedCurrency = '<?php echo $detectedCurrency; ?>';
+const currencyData = <?php echo json_encode($currencies, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+const detectedCurrency = <?php echo json_encode((string)$detectedCurrency, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
 // Use detected currency
 function useDetectedCurrency() {
@@ -3971,8 +3879,8 @@ function displayDetectedFonts(fonts) {
       categorized[category].forEach(font => {
         html += `
           <div style="padding: 0.625rem; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 4px;">
-            <div style="font-weight: 500; font-size: 0.875rem; margin-bottom: 0.25rem;">${font.name}</div>
-            <div style="font-family: ${font.stack}; font-size: 0.8125rem; color: var(--text-secondary);">
+            <div style="font-weight: 500; font-size: 0.875rem; margin-bottom: 0.25rem;">${escapeHtml(font.name)}</div>
+            <div style="font-family: ${escapeHtml(font.stack)}; font-size: 0.8125rem; color: var(--text-secondary);">
               The quick brown fox jumps over the lazy dog
             </div>
           </div>
@@ -4301,10 +4209,10 @@ function displayCurrentSession(sessions) {
   container.innerHTML = `
     <div style="display: flex; justify-content: space-between; align-items: center;">
       <div style="flex: 1;">
-        <div style="font-weight: 500; font-size: 0.9375rem; margin-bottom: 0.375rem;">${locationText}</div>
+        <div style="font-weight: 500; font-size: 0.9375rem; margin-bottom: 0.375rem;">${escapeHtml(locationText)}</div>
         <div style="font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.5;">
-          <div style="margin-bottom: 0.125rem;">${currentSession.os} · ${currentSession.browser}</div>
-          <div style="font-family: monospace; font-size: 0.75rem;">IP: ${currentSession.ip_address}</div>
+          <div style="margin-bottom: 0.125rem;">${escapeHtml(currentSession.os)} · ${escapeHtml(currentSession.browser)}</div>
+          <div style="font-family: monospace; font-size: 0.75rem;">IP: ${escapeHtml(currentSession.ip_address)}</div>
         </div>
       </div>
       <span style="background: var(--color-success); color: white; padding: 0.25rem 0.625rem; border-radius: var(--radius-sm); font-size: 0.75rem; font-weight: 600; white-space: nowrap; margin-left: 1rem;">
@@ -4355,11 +4263,11 @@ function displaySessions(sessions) {
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
             <div style="flex: 1; min-width: 0;">
               <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
-                <strong style="font-size: 0.9375rem;">${locationText}</strong>
+                <strong style="font-size: 0.9375rem;">${escapeHtml(locationText)}</strong>
                 ${isCurrent ? '<span style="background: var(--color-primary); color: white; padding: 0.125rem 0.5rem; border-radius: var(--radius-sm); font-size: 0.75rem; font-weight: 600;">Current</span>' : ''}
               </div>
               <div style="font-size: 0.8125rem; color: var(--text-secondary);">
-                ${session.os} · ${session.browser}
+                ${escapeHtml(session.os)} · ${escapeHtml(session.browser)}
               </div>
             </div>
             <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -4383,39 +4291,39 @@ function displaySessions(sessions) {
               <!-- IP Address -->
               <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
                 <div style="font-size: 0.8125rem; font-weight: 600; color: var(--text-primary);">IP Address</div>
-                <div style="font-size: 0.8125rem; color: var(--text-secondary); font-family: monospace;">${session.ip_address}</div>
+                <div style="font-size: 0.8125rem; color: var(--text-secondary); font-family: monospace;">${escapeHtml(session.ip_address)}</div>
               </div>
 
               <!-- Operating System -->
               <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
                 <div style="font-size: 0.8125rem; font-weight: 600; color: var(--text-primary);">Operating System</div>
-                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${session.os}</div>
+                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${escapeHtml(session.os)}</div>
               </div>
 
               <!-- Browser -->
               <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
                 <div style="font-size: 0.8125rem; font-weight: 600; color: var(--text-primary);">Browser</div>
-                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${session.browser}</div>
+                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${escapeHtml(session.browser)}</div>
               </div>
 
               <!-- Location Details -->
               <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
                 <div style="font-size: 0.8125rem; font-weight: 600; color: var(--text-primary);">Location</div>
                 <div style="font-size: 0.8125rem; color: var(--text-secondary);">
-                  ${location.city}, ${location.region ? location.region + ', ' : ''}${location.country}
+                  ${escapeHtml(location.city)}, ${location.region ? escapeHtml(location.region) + ', ' : ''}${escapeHtml(location.country)}
                 </div>
               </div>
 
               <!-- ISP -->
               <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
                 <div style="font-size: 0.8125rem; font-weight: 600; color: var(--text-primary);">ISP</div>
-                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${location.isp || 'Unknown'}</div>
+                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${escapeHtml(location.isp || 'Unknown')}</div>
               </div>
 
               <!-- Timezone -->
               <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
                 <div style="font-size: 0.8125rem; font-weight: 600; color: var(--text-primary);">Timezone</div>
-                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${location.timezone || 'Unknown'}</div>
+                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${escapeHtml(location.timezone || 'Unknown')}</div>
               </div>
 
               <!-- Coordinates -->
@@ -4427,19 +4335,19 @@ function displaySessions(sessions) {
               <!-- Login Time -->
               <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
                 <div style="font-size: 0.8125rem; font-weight: 600; color: var(--text-primary);">Login Time</div>
-                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${formatDateTime(session.login_time)}</div>
+                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${escapeHtml(formatDateTime(session.login_time))}</div>
               </div>
 
               <!-- Last Activity -->
               <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.5rem; margin-bottom: 0.75rem;">
                 <div style="font-size: 0.8125rem; font-weight: 600; color: var(--text-primary);">Last Activity</div>
-                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${formatDateTime(session.last_activity)} (${formatRelativeTime(session.last_activity)})</div>
+                <div style="font-size: 0.8125rem; color: var(--text-secondary);">${escapeHtml(formatDateTime(session.last_activity))} (${escapeHtml(formatRelativeTime(session.last_activity))})</div>
               </div>
 
               <!-- Session ID -->
               <div style="display: grid; grid-template-columns: 140px 1fr; gap: 0.5rem;">
                 <div style="font-size: 0.8125rem; font-weight: 600; color: var(--text-primary);">Session ID</div>
-                <div style="font-size: 0.75rem; color: var(--text-secondary); font-family: monospace; word-break: break-all;">${session.session_id}</div>
+                <div style="font-size: 0.75rem; color: var(--text-secondary); font-family: monospace; word-break: break-all;">${escapeHtml(session.session_id)}</div>
               </div>
 
             </div>
@@ -4510,15 +4418,15 @@ function updateSessionMap(sessions) {
       marker.bindPopup(`
         <div style="min-width: 200px;">
           <strong style="font-size: 1rem; display: block; margin-bottom: 0.5rem;">
-            ${locationText}
+            ${escapeHtml(locationText)}
             ${isCurrent ? '<span style="color: var(--color-primary);"> (Current)</span>' : ''}
           </strong>
           <div style="font-size: 0.875rem; line-height: 1.6;">
-            <div><strong>OS:</strong> ${session.os}</div>
-            <div><strong>Browser:</strong> ${session.browser}</div>
-            <div><strong>IP:</strong> ${session.ip_address}</div>
-            <div><strong>ISP:</strong> ${location.isp}</div>
-            <div><strong>Login:</strong> ${formatDateTime(session.login_time)}</div>
+            <div><strong>OS:</strong> ${escapeHtml(session.os)}</div>
+            <div><strong>Browser:</strong> ${escapeHtml(session.browser)}</div>
+            <div><strong>IP:</strong> ${escapeHtml(session.ip_address)}</div>
+            <div><strong>ISP:</strong> ${escapeHtml(location.isp)}</div>
+            <div><strong>Login:</strong> ${escapeHtml(formatDateTime(session.login_time))}</div>
           </div>
         </div>
       `);
@@ -4737,7 +4645,7 @@ function showError(message) {
         <line x1="15" y1="9" x2="9" y2="15"/>
         <line x1="9" y1="9" x2="15" y2="15"/>
       </svg>
-      <p style="margin: 0; font-weight: 500;">${message}</p>
+      <p style="margin: 0; font-weight: 500;">${escapeHtml(message)}</p>
     </div>
   `;
 }

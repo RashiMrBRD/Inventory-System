@@ -6,7 +6,12 @@
  * It uses Ratchet for WebSocket functionality.
  */
 
-require_once __DIR__ . '/../../vendor/autoload.php';
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit;
+}
+
+require_once __DIR__ . '/../../../vendor/autoload.php';
 
 use Ratchet\MessageComponentInterface;
 use Ratchet\ConnectionInterface;

@@ -1,13 +1,14 @@
 <?php
-session_start();
 require_once __DIR__ . '/../../vendor/autoload.php';
+\App\Helper\SessionHelper::start();
 
 use App\Model\JournalEntry;
 
 header('Content-Type: application/json');
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;

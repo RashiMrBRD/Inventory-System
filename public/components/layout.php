@@ -11,11 +11,14 @@
 
 require_once __DIR__ . '/../../vendor/autoload.php';
 
+use App\Helper\AssetSigningKey;
+use App\Helper\CsrfHelper;
 use App\Helper\SessionHelper;
 use App\Controller\AuthController;
 
-// Ensure session is started
+// Ensure session and CSRF token are available to same-origin application JavaScript
 SessionHelper::start();
+CsrfHelper::setTokenCookie();
 
 // Enforce authentication and valid user session for all layout-based pages
 $auth = new AuthController();
@@ -121,7 +124,10 @@ if (!function_exists('asset_url')) {
                 // Load from config or env once
                 $configPath = __DIR__ . '/../../config/app.php';
                 $cfg = file_exists($configPath) ? require $configPath : [];
-                $signingKey = $cfg['assets']['signing_key'] ?? (getenv('ASSET_SIGNING_KEY') ?: 'change-me-dev-key');
+                $signingKey = AssetSigningKey::resolve(
+                    $cfg['assets']['signing_key'] ?? null,
+                    getenv('ASSET_SIGNING_KEY') ?: null
+                );
             }
 
             $exp = time() + 3600; // 1 hour expiry
@@ -159,6 +165,8 @@ if (!function_exists('asset_url')) {
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script src="<?php echo asset_url('assets/js/html-escape.js'); ?>"></script>
+  <script src="<?php echo asset_url('assets/js/csrf-fetch.js'); ?>"></script>
   <script src="<?php echo asset_url('assets/js/debug-logger.js'); ?>"></script>
   <script src="<?php echo asset_url('assets/js/theme-sync.js'); ?>"></script>
   <script src="<?php echo asset_url('assets/js/navbar-interactions.js'); ?>"></script>
@@ -282,8 +290,8 @@ endforeach; ?>
   <script>
   // Display flash message
   showToast(
-    '<?php echo addslashes($_SESSION['flash_message']); ?>',
-    '<?php echo $_SESSION['flash_type'] ?? 'info'; ?>'
+    <?php echo json_encode((string)$_SESSION['flash_message'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>,
+    <?php echo json_encode((string)($_SESSION['flash_type'] ?? 'info'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>
   );
   </script>
   <?php

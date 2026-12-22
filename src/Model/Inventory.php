@@ -3,6 +3,7 @@
 namespace App\Model;
 
 use App\Service\DatabaseService;
+use App\Security\TenantScope;
 use MongoDB\BSON\ObjectId;
 use MongoDB\Collection;
 
@@ -30,20 +31,7 @@ class Inventory
      */
     public function getAll(array $sort = ['date_added' => -1]): array
     {
-        // Get current user ID from session
-        $userId = $_SESSION['user_id'] ?? null;
-        if (!$userId) {
-            return [];
-        }
-
-        // Check if user is admin
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-
-        // Add user_id filter for non-admin users
-        $filter = $isAdmin ? [] : ['user_id' => $userId];
-
-        $items = $this->collection->find($filter, ['sort' => $sort])->toArray();
+        $items = $this->collection->find(TenantScope::scopedFilter(), ['sort' => $sort])->toArray();
         return array_map(function($item) {
             return (array)$item;
         }, $items);
@@ -58,7 +46,7 @@ class Inventory
     public function findById(string $id): ?array
     {
         try {
-            $item = $this->collection->findOne(['_id' => new ObjectId($id)]);
+            $item = $this->collection->findOne(TenantScope::scopedIdFilter($id));
             return $item ? (array)$item : null;
         } catch (\Exception $e) {
             return null;
@@ -73,7 +61,7 @@ class Inventory
      */
     public function findByBarcode(string $barcode): ?array
     {
-        $item = $this->collection->findOne(['barcode' => $barcode]);
+        $item = $this->collection->findOne(TenantScope::scopedFilter(['barcode' => $barcode]));
         return $item ? (array)$item : null;
     }
 
@@ -92,7 +80,7 @@ class Inventory
                 return null;
             }
 
-            $itemData['user_id'] = $userId;
+            $itemData = TenantScope::stampDocument($itemData);
             $itemData['date_added'] = new \MongoDB\BSON\UTCDateTime();
 
             $result = $this->collection->insertOne($itemData);
@@ -111,11 +99,14 @@ class Inventory
      */
     public function update(string $id, array $itemData): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
+            unset($itemData['_id'], $itemData['user_id'], $itemData['tenant_id']);
             $itemData['updated_at'] = new \MongoDB\BSON\UTCDateTime();
             
             $result = $this->collection->updateOne(
-                ['_id' => new ObjectId($id)],
+                TenantScope::scopedIdFilter($id),
                 ['$set' => $itemData]
             );
             
@@ -133,8 +124,10 @@ class Inventory
      */
     public function delete(string $id): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
-            $result = $this->collection->deleteOne(['_id' => new ObjectId($id)]);
+            $result = $this->collection->deleteOne(TenantScope::scopedIdFilter($id));
             return $result->getDeletedCount() > 0;
         } catch (\Exception $e) {
             return false;
@@ -151,7 +144,7 @@ class Inventory
     public function getLowStock(int $threshold = 5): array
     {
         $items = $this->collection->find(
-            ['quantity' => ['$lte' => $threshold]],
+            TenantScope::scopedFilter(['quantity' => ['$lte' => $threshold]]),
             ['sort' => ['quantity' => 1]]
         )->toArray();
         
@@ -171,13 +164,13 @@ class Inventory
     {
         $regex = new \MongoDB\BSON\Regex($query, 'i');
         
-        $items = $this->collection->find([
+        $items = $this->collection->find(TenantScope::scopedFilter([
             '$or' => [
                 ['name' => $regex],
                 ['barcode' => $regex],
                 ['type' => $regex]
             ]
-        ])->toArray();
+        ]))->toArray();
         
         return array_map(function($item) {
             return (array)$item;
@@ -194,14 +187,66 @@ class Inventory
      */
     public function updateQuantity(string $id, int $quantity): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
             $result = $this->collection->updateOne(
-                ['_id' => new ObjectId($id)],
+                TenantScope::scopedIdFilter($id),
                 ['$set' => ['quantity' => $quantity, 'updated_at' => new \MongoDB\BSON\UTCDateTime()]]
             );
             
             return $result->getModifiedCount() > 0 || $result->getMatchedCount() > 0;
         } catch (\Exception $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Atomically decrement available stock without deleting the inventory record.
+     * Returns false when sufficient stock is not available.
+     */
+    public function decrementQuantityIfAvailable(string $id, float $quantity): bool
+    {
+        TenantScope::assertCanWrite();
+
+        if ($quantity <= 0) {
+            return true;
+        }
+
+        try {
+            $filter = TenantScope::scopedIdFilter($id);
+            $filter['quantity'] = ['$gte' => $quantity];
+
+            $result = $this->collection->updateOne(
+                $filter,
+                ['$inc' => ['quantity' => -$quantity], '$set' => ['updated_at' => new \MongoDB\BSON\UTCDateTime()]]
+            );
+
+            return $result->getModifiedCount() > 0;
+        } catch (\Exception $e) {
+            error_log('Inventory decrement error: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /** Restore stock after a failed order write. */
+    public function incrementQuantity(string $id, float $quantity): bool
+    {
+        TenantScope::assertCanWrite();
+
+        if ($quantity <= 0) {
+            return true;
+        }
+
+        try {
+            $result = $this->collection->updateOne(
+                TenantScope::scopedIdFilter($id),
+                ['$inc' => ['quantity' => $quantity], '$set' => ['updated_at' => new \MongoDB\BSON\UTCDateTime()]]
+            );
+
+            return $result->getModifiedCount() > 0 || $result->getMatchedCount() > 0;
+        } catch (\Exception $e) {
+            error_log('Inventory restore error: ' . $e->getMessage());
             return false;
         }
     }
@@ -214,15 +259,18 @@ class Inventory
      */
     public function getStatistics(): array
     {
-        $pipeline = [
-            [
-                '$group' => [
-                    '_id' => null,
-                    'totalItems' => ['$sum' => 1],
-                    'totalQuantity' => ['$sum' => '$quantity'],
-                    'lowStockItems' => [
-                        '$sum' => ['$cond' => [['$lte' => ['$quantity', 5]], 1, 0]]
-                    ]
+        $pipeline = [];
+        $tenantMatch = TenantScope::scopedFilter();
+        if ($tenantMatch !== []) {
+            $pipeline[] = ['$match' => $tenantMatch];
+        }
+        $pipeline[] = [
+            '$group' => [
+                '_id' => null,
+                'totalItems' => ['$sum' => 1],
+                'totalQuantity' => ['$sum' => '$quantity'],
+                'lowStockItems' => [
+                    '$sum' => ['$cond' => [['$lte' => ['$quantity', 5]], 1, 0]]
                 ]
             ]
         ];
@@ -247,20 +295,7 @@ class Inventory
      */
     public function count(): int
     {
-        // Get current user ID from session
-        $userId = $_SESSION['user_id'] ?? null;
-        if (!$userId) {
-            return 0;
-        }
-
-        // Check if user is admin
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-
-        // Add user_id filter for non-admin users
-        $filter = $isAdmin ? [] : ['user_id' => $userId];
-
-        return $this->collection->countDocuments($filter);
+        return $this->collection->countDocuments(TenantScope::scopedFilter());
     }
 
     /**
@@ -271,23 +306,7 @@ class Inventory
      */
     public function getLowStockCount(int $threshold = 5): int
     {
-        // Get current user ID from session
-        $userId = $_SESSION['user_id'] ?? null;
-        if (!$userId) {
-            return 0;
-        }
-
-        // Check if user is admin
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-
-        // Add user_id filter for non-admin users
-        $filter = ['quantity' => ['$lte' => $threshold]];
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
-
-        return $this->collection->countDocuments($filter);
+        return $this->collection->countDocuments(TenantScope::scopedFilter(['quantity' => ['$lte' => $threshold]]));
     }
 
     /**
@@ -297,23 +316,7 @@ class Inventory
      */
     public function getOutOfStockCount(): int
     {
-        // Get current user ID from session
-        $userId = $_SESSION['user_id'] ?? null;
-        if (!$userId) {
-            return 0;
-        }
-
-        // Check if user is admin
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-
-        // Add user_id filter for non-admin users
-        $filter = ['quantity' => 0];
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
-
-        return $this->collection->countDocuments($filter);
+        return $this->collection->countDocuments(TenantScope::scopedFilter(['quantity' => 0]));
     }
 
     /**
@@ -324,21 +327,8 @@ class Inventory
      */
     public function getRecentItems(int $limit = 5): array
     {
-        // Get current user ID from session
-        $userId = $_SESSION['user_id'] ?? null;
-        if (!$userId) {
-            return [];
-        }
-
-        // Check if user is admin
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-
-        // Add user_id filter for non-admin users
-        $filter = $isAdmin ? [] : ['user_id' => $userId];
-
         $items = $this->collection->find(
-            $filter,
+            TenantScope::scopedFilter(),
             [
                 'sort' => ['date_added' => -1],
                 'limit' => $limit
@@ -355,23 +345,8 @@ class Inventory
      */
     public function countAddedSince(\DateTimeInterface $since): int
     {
-        // Get current user ID from session
-        $userId = $_SESSION['user_id'] ?? null;
-        if (!$userId) {
-            return 0;
-        }
-
-        // Check if user is admin
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-
         $utc = new \MongoDB\BSON\UTCDateTime($since->getTimestamp() * 1000);
-        $filter = ['date_added' => ['$gte' => $utc]];
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
-
-        return $this->collection->countDocuments($filter);
+        return $this->collection->countDocuments(TenantScope::scopedFilter(['date_added' => ['$gte' => $utc]]));
     }
 
     /**
@@ -379,23 +354,8 @@ class Inventory
      */
     public function countBefore(\DateTimeInterface $dt): int
     {
-        // Get current user ID from session
-        $userId = $_SESSION['user_id'] ?? null;
-        if (!$userId) {
-            return 0;
-        }
-
-        // Check if user is admin
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-
         $utc = new \MongoDB\BSON\UTCDateTime($dt->getTimestamp() * 1000);
-        $filter = ['date_added' => ['$lt' => $utc]];
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
-
-        return $this->collection->countDocuments($filter);
+        return $this->collection->countDocuments(TenantScope::scopedFilter(['date_added' => ['$lt' => $utc]]));
     }
 
     /**
@@ -417,8 +377,8 @@ class Inventory
         $user = (new User())->findById($userId);
         $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
 
-        // Build filter
-        $filter = $isAdmin ? [] : ['user_id' => $userId];
+        // Build filter. TenantScope supplies the authoritative tenant constraint.
+        $filter = [];
 
         // Apply search filter
         $search = $options['search'] ?? '';
@@ -483,11 +443,11 @@ class Inventory
         $skip = ($page - 1) * $perPage;
 
         // Get total count (for pagination info)
-        $total = $this->collection->countDocuments($filter);
+        $total = $this->collection->countDocuments(TenantScope::scopedFilter($filter));
 
         // Get paginated items
         $items = $this->collection->find(
-            $filter,
+            TenantScope::scopedFilter($filter),
             [
                 'sort' => $sort,
                 'skip' => $skip,
@@ -534,8 +494,8 @@ class Inventory
         $user = (new User())->findById($userId);
         $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
 
-        // Build match filter
-        $match = $isAdmin ? [] : ['user_id' => $userId];
+        // Build optional match filters. TenantScope supplies the tenant constraint.
+        $match = [];
 
         // Apply search filter
         $search = $filters['search'] ?? '';
@@ -574,10 +534,7 @@ class Inventory
         // Aggregation pipeline for stats
         $pipeline = [];
         
-        // Only add $match if we have filters
-        if (!empty($match)) {
-            $pipeline[] = ['$match' => $match];
-        }
+        $pipeline[] = ['$match' => TenantScope::scopedFilter($match)];
         
         $pipeline[] = ['$group' => [
             '_id' => null,
@@ -613,9 +570,7 @@ class Inventory
         
         // Get unique categories for filter dropdown
         $categoryPipeline = [];
-        if (!$isAdmin) {
-            $categoryPipeline[] = ['$match' => ['user_id' => $userId]];
-        }
+        $categoryPipeline[] = ['$match' => TenantScope::scopedFilter()];
         $categoryPipeline[] = ['$group' => ['_id' => '$type']];
         $categoryPipeline[] = ['$sort' => ['_id' => 1]];
         
@@ -652,10 +607,7 @@ class Inventory
         $startTs = strtotime('-' . max(1, $days - 1) . ' days 00:00:00');
         $start = new \MongoDB\BSON\UTCDateTime($startTs * 1000);
 
-        $match = ['date_added' => ['$gte' => $start]];
-        if (!$isAdmin) {
-            $match['user_id'] = $userId;
-        }
+        $match = TenantScope::scopedFilter(['date_added' => ['$gte' => $start]]);
 
         $pipeline = [
             ['$match' => $match],
@@ -690,14 +642,12 @@ class Inventory
         $user = (new User())->findById($userId);
         $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
 
-        // Build base filter
-        $baseFilter = $isAdmin ? [] : ['user_id' => $userId];
+        // Build the tenant-scoped base filter.
+        $baseFilter = TenantScope::scopedFilter();
 
         // Single aggregation for all stats
         $pipeline = [];
-        if (!empty($baseFilter)) {
-            $pipeline[] = ['$match' => $baseFilter];
-        }
+        $pipeline[] = ['$match' => $baseFilter];
         $pipeline[] = ['$group' => [
             '_id' => null,
             'total_items' => ['$sum' => 1],
@@ -750,9 +700,7 @@ class Inventory
 
         // Type distribution via aggregation
         $typePipeline = [];
-        if (!empty($baseFilter)) {
-            $typePipeline[] = ['$match' => $baseFilter];
-        }
+        $typePipeline[] = ['$match' => $baseFilter];
         $typePipeline[] = ['$group' => ['_id' => '$type', 'count' => ['$sum' => 1]]];
         $typeResult = $this->collection->aggregate($typePipeline)->toArray();
         $typeData = [];

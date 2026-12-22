@@ -18,6 +18,12 @@ $error = '';
 $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!\App\Helper\CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo 'Invalid CSRF token';
+        exit;
+    }
+
     $itemData = [
         // Basic Info
         'barcode' => $_POST['barcode'] ?? '',

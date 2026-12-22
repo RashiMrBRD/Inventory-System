@@ -443,7 +443,7 @@ ob_start();
   .inventory-table-container {
     max-width: 100%;
   }
-  
+
   /* Slightly reduce padding for better fit */
   .inventory-table th,
   .inventory-table td {
@@ -457,18 +457,18 @@ ob_start();
   .inventory-table td:nth-child(10) {
     display: none;
   }
-  
+
   .inventory-table {
     min-width: 900px;
   }
-  
+
   /* Further compress padding */
   .inventory-table th,
   .inventory-table td {
     padding: 0.5rem 0.75rem;
     font-size: 0.8125rem;
   }
-  
+
   .inventory-table th {
     font-size: 0.75rem;
   }
@@ -480,11 +480,11 @@ ob_start();
   .inventory-table td:nth-child(9) {
     display: none;
   }
-  
+
   .inventory-table {
     min-width: 800px;
   }
-  
+
   /* More compression */
   .inventory-table th,
   .inventory-table td {
@@ -498,11 +498,11 @@ ob_start();
   .inventory-table td:nth-child(8) {
     display: none;
   }
-  
+
   .inventory-table {
     min-width: 700px;
   }
-  
+
   /* Tight compression */
   .inventory-table th,
   .inventory-table td {
@@ -516,53 +516,53 @@ ob_start();
     grid-template-columns: repeat(2, 1fr);
     gap: 0.75rem;
   }
-  
+
   .stat-value {
     font-size: 1.5rem;
   }
-  
+
   /* Stack filter bar */
   .inventory-filter-bar {
     flex-direction: column;
     align-items: stretch;
     gap: 0.5rem;
   }
-  
+
   .filter-group {
     width: 100%;
   }
-  
+
   .filter-group select,
   .filter-group input {
     width: 100% !important;
     min-width: auto !important;
   }
-  
+
   /* Stack header actions */
   .content-header {
     flex-direction: column;
     align-items: flex-start !important;
     gap: 1rem;
   }
-  
+
   .content-actions {
     width: 100%;
     display: grid !important;
     grid-template-columns: 1fr 1fr;
     gap: 0.5rem;
   }
-  
+
   .content-actions .btn {
     width: 100%;
     justify-content: center;
   }
-  
+
   /* Hide Category column */
   .inventory-table th:nth-child(5),
   .inventory-table td:nth-child(5) {
     display: none;
   }
-  
+
   .inventory-table {
     min-width: 600px;
   }
@@ -575,20 +575,20 @@ ob_start();
     border-radius: 8px;
     overflow-x: visible;
   }
-  
+
   .inventory-table {
     min-width: 100% !important;
     display: block;
   }
-  
+
   .inventory-table thead {
     display: none;
   }
-  
+
   .inventory-table tbody {
     display: block;
   }
-  
+
   .inventory-table tbody tr {
     display: block;
     margin-bottom: 1rem;
@@ -598,12 +598,12 @@ ob_start();
     padding: 1rem;
     position: relative;
   }
-  
+
   .inventory-table tbody tr:hover {
     background: var(--bg-hover, hsl(0 0% 0% / 0.02));
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   }
-  
+
   .inventory-table tbody td {
     display: block;
     text-align: left !important;
@@ -611,12 +611,12 @@ ob_start();
     border: none;
     white-space: normal;
   }
-  
+
   .inventory-table tbody td:first-child,
   .inventory-table tbody td:nth-child(2) {
     display: none;
   }
-  
+
   .inventory-table tbody td:before {
     content: attr(data-label);
     font-weight: 600;
@@ -627,13 +627,13 @@ ob_start();
     display: block;
     margin-bottom: 0.375rem;
   }
-  
+
   .inventory-table tbody td:last-child {
     padding-top: 1rem !important;
     margin-top: 1rem;
     border-top: 1px solid var(--border-color);
   }
-  
+
   /* Enhanced card view styling */
   .inventory-table tbody td[data-label="Item Name"] {
     font-size: 1rem;
@@ -641,7 +641,7 @@ ob_start();
     padding-bottom: 0.75rem !important;
     border-bottom: 1px solid hsl(240 6% 92%);
   }
-  
+
   .inventory-table tbody td[data-label="Item Name"]:before {
     font-size: 0.625rem;
     margin-bottom: 0.5rem;
@@ -654,51 +654,51 @@ ob_start();
     grid-template-columns: 1fr;
     gap: 0.625rem;
   }
-  
+
   .inventory-stat-card {
     padding: 1rem;
   }
-  
+
   .stat-value {
     font-size: 1.75rem;
   }
-  
+
   .content-actions {
     grid-template-columns: 1fr;
   }
-  
+
   .bulk-actions-bar {
     flex-direction: column;
     align-items: stretch;
     gap: 0.75rem;
   }
-  
+
   .bulk-actions-bar > div {
     width: 100%;
     justify-content: center;
   }
-  
+
   /* Tighter spacing on cards */
   .inventory-table tbody tr {
     padding: 0.875rem;
   }
-  
+
   .inventory-table tbody td {
     padding: 0.375rem 0 !important;
   }
-  
+
   .inventory-table tbody td:before {
     font-size: 0.625rem;
     margin-bottom: 0.25rem;
   }
-  
+
   /* Actions become full width buttons */
   .inventory-table tbody td[data-label="Actions"] > div {
     flex-direction: row;
     justify-content: space-around;
     gap: 0.5rem;
   }
-  
+
   .inventory-table tbody td[data-label="Actions"] .btn {
     flex: 1;
   }
@@ -714,12 +714,12 @@ ob_start();
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
-  
+
   html {
     margin: 0 !important;
     padding: 0 !important;
   }
-  
+
   body {
     margin: 0 !important;
     padding: 8mm 5mm !important;
@@ -727,7 +727,7 @@ ob_start();
     width: 100% !important;
     box-sizing: border-box !important;
   }
-  
+
   /* Hide all non-essential elements */
   .breadcrumb,
   .content-actions,
@@ -761,7 +761,7 @@ ob_start();
   .inventory-table td:nth-child(8) {
     display: none !important;
   }
-  
+
   /* Print header - Professional Report Style */
   .content-header {
     margin-bottom: 1rem !important;
@@ -769,11 +769,11 @@ ob_start();
     border-bottom: 3px solid #000 !important;
     page-break-after: avoid !important;
   }
-  
+
   .content-title {
     display: none !important;
   }
-  
+
   /* Report title */
   .content-header::before {
     content: "INVENTORY VALUATION REPORT";
@@ -785,7 +785,7 @@ ob_start();
     letter-spacing: 0.5px;
     text-transform: uppercase;
   }
-  
+
   /* Report date */
   .content-header::after {
     content: "Report Date: " attr(data-print-date);
@@ -795,19 +795,19 @@ ob_start();
     margin-top: 0.2rem;
     font-weight: 600;
   }
-  
+
   /* Hide all tables on print */
   .inventory-table-container,
   .inventory-table-container.print-only {
     display: none !important;
   }
-  
+
   /* Custom Print List Styling - Computation Focus */
   .print-items-list {
     display: block !important;
     margin-top: 1rem !important;
   }
-  
+
   .print-item-card {
     display: grid !important;
     grid-template-columns: 22px 240px 85px 60px 85px !important;
@@ -819,22 +819,22 @@ ob_start();
     font-size: 6.5pt !important;
     background: #fff !important;
   }
-  
+
   .print-item-card:nth-child(even) {
     background: #fafafa !important;
   }
-  
+
   .print-item-card:first-child {
     border-top: 2px solid #000 !important;
   }
-  
+
   /* Item number */
   .print-item-num {
     font-weight: 600 !important;
     color: #666 !important;
     font-size: 7.5pt !important;
   }
-  
+
   /* Item name */
   .print-item-name {
     font-weight: 600 !important;
@@ -845,7 +845,7 @@ ob_start();
     overflow: hidden !important;
     max-height: 2.5em !important;
   }
-  
+
   /* Unit Price column */
   .print-item-price {
     text-align: right !important;
@@ -854,7 +854,7 @@ ob_start();
     color: #000 !important;
     font-family: monospace !important;
   }
-  
+
   /* Quantity Available column */
   .print-item-stock {
     text-align: center !important;
@@ -862,7 +862,7 @@ ob_start();
     font-size: 7pt !important;
     color: #000 !important;
   }
-  
+
   /* Total Value column */
   .print-item-value {
     text-align: right !important;
@@ -871,7 +871,7 @@ ob_start();
     color: #000 !important;
     font-family: monospace !important;
   }
-  
+
   /* Print list header */
   .print-list-header {
     display: grid !important;
@@ -885,25 +885,25 @@ ob_start();
     font-size: 6.5pt !important;
     margin-bottom: 0 !important;
   }
-  
+
   .print-list-header > div {
     color: #000 !important;
   }
-  
+
   /* Page setup - removes browser headers/footers */
   @page {
     size: auto;
     margin: 0mm;
   }
-  
+
   thead {
     display: table-header-group;
   }
-  
+
   tfoot {
     display: table-footer-group;
   }
-  
+
   /* Print summary box - Accounting Style (appears FIRST before table) */
   .print-summary {
     display: block !important;
@@ -914,7 +914,7 @@ ob_start();
     page-break-after: auto !important;
     background: #fafafa !important;
   }
-  
+
   .print-summary h3 {
     margin: 0 0 0.5rem 0 !important;
     font-size: 9pt !important;
@@ -924,13 +924,13 @@ ob_start();
     border-bottom: 2px solid #000 !important;
     padding-bottom: 0.25rem !important;
   }
-  
+
   .print-summary-grid {
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
     gap: 0.5rem !important;
   }
-  
+
   .print-summary-item {
     display: flex !important;
     justify-content: space-between !important;
@@ -938,26 +938,26 @@ ob_start();
     border-bottom: 1px solid #ccc !important;
     font-size: 7.5pt !important;
   }
-  
+
   .print-summary-item:last-child {
     border-bottom: none !important;
   }
-  
+
   .print-summary-item strong {
     font-weight: 700 !important;
     font-family: monospace !important;
   }
-  
+
   /* Hide abbreviated numbers, show full values */
   .abbreviated-number {
     text-decoration: none !important;
     cursor: default !important;
   }
-  
+
   .abbreviated-number::after {
     content: attr(data-full) !important;
   }
-  
+
   .abbreviated-number > * {
     display: none !important;
   }
@@ -1016,7 +1016,7 @@ ob_start();
       <span id="stat-items-page">Loading...</span>
     </div>
   </div>
-  
+
   <div class="inventory-stat-card">
     <div class="stat-label">Total Quantity</div>
     <div class="stat-value" id="stat-total-quantity">
@@ -1026,7 +1026,7 @@ ob_start();
       <span>units in stock</span>
     </div>
   </div>
-  
+
   <div class="inventory-stat-card">
     <div class="stat-label">Inventory Value</div>
     <div class="stat-value" id="stat-total-value">
@@ -1036,7 +1036,7 @@ ob_start();
       <span><?php echo CurrencyHelper::symbol(); ?> total worth</span>
     </div>
   </div>
-  
+
   <div class="inventory-stat-card">
     <div class="stat-label">Stock Alerts</div>
     <div class="stat-value" id="stat-alerts">
@@ -1067,9 +1067,9 @@ ob_start();
         <circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2"/>
         <path d="M21 21L16.65 16.65" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
       </svg>
-      <input 
-        type="search" 
-        class="search-input" 
+      <input
+        type="search"
+        class="search-input"
         placeholder="Search items... (name, barcode, SKU)"
         id="inventory-search"
         value="<?php echo htmlspecialchars($searchQuery); ?>"
@@ -1077,7 +1077,7 @@ ob_start();
       >
     </div>
   </div>
-  
+
   <!-- Status Filter -->
   <div class="filter-group">
     <span class="filter-label">Status:</span>
@@ -1088,7 +1088,7 @@ ob_start();
       <option value="out_of_stock" <?php echo $statusFilter === 'out_of_stock' ? 'selected' : ''; ?>>Out of Stock</option>
     </select>
   </div>
-  
+
   <!-- Category Filter -->
   <?php if (!empty($categories)): ?>
   <div class="filter-group">
@@ -1103,7 +1103,7 @@ ob_start();
     </select>
   </div>
   <?php endif; ?>
-  
+
   <!-- Sort By -->
   <div class="filter-group">
     <span class="filter-label">Sort:</span>
@@ -1118,7 +1118,7 @@ ob_start();
       <option value="updated" <?php echo $sortBy === 'updated' ? 'selected' : ''; ?>>Last Updated</option>
     </select>
   </div>
-  
+
   <!-- Sort Order -->
   <div class="filter-group">
     <select class="form-select" id="sort-order" style="width: auto; min-width: 100px;">
@@ -1126,7 +1126,7 @@ ob_start();
       <option value="desc" <?php echo $sortOrder === 'desc' ? 'selected' : ''; ?>>↓ Descending</option>
     </select>
   </div>
-  
+
   <!-- Per Page -->
   <div class="filter-group">
     <span class="filter-label">Show:</span>
@@ -1138,7 +1138,7 @@ ob_start();
       <option value="100" <?php echo $itemsPerPage === 100 ? 'selected' : ''; ?>>100</option>
     </select>
   </div>
-  
+
   <!-- Clear Filters -->
   <?php if ($statusFilter !== 'all' || $categoryFilter !== 'all' || !empty($searchQuery)): ?>
   <a href="inventory-list.php" class="btn btn-ghost btn-sm" style="color: var(--inventory-primary);">
@@ -1252,11 +1252,11 @@ ob_start();
     <div style="text-align: center;">Qty Available</div>
     <div style="text-align: right;">Total Value</div>
   </div>
-  
+
   <!-- Items -->
-  <?php 
+  <?php
   $printCounter = 1;
-  foreach ($allItems as $item): 
+  foreach ($allItems as $item):
     $itemId = (string)$item['_id'];
     $quantity = $item['quantity'] ?? 0;
     $price = (float)($item['sell_price'] ?? $item['price'] ?? 0);
@@ -1265,16 +1265,16 @@ ob_start();
   <div class="print-item-card">
     <!-- Number -->
     <div class="print-item-num"><?php echo $printCounter++; ?></div>
-    
+
     <!-- Item Name -->
     <div class="print-item-name"><?php echo htmlspecialchars($item['name'] ?? 'Unnamed Item'); ?></div>
-    
+
     <!-- Unit Price -->
     <div class="print-item-price"><?php echo CurrencyHelper::format($price); ?></div>
-    
+
     <!-- Quantity Available -->
     <div class="print-item-stock"><?php echo number_format($quantity); ?></div>
-    
+
     <!-- Total Value -->
     <div class="print-item-value"><?php echo CurrencyHelper::format($itemValue); ?></div>
   </div>
@@ -1368,9 +1368,9 @@ ob_start();
       </tr>
     </thead>
     <tbody>
-      <?php 
+      <?php
       $counter = $offset + 1;
-      foreach ($items as $item): 
+      foreach ($items as $item):
         $itemId = (string)$item['_id'];
         $quantity = $item['quantity'] ?? 0;
         // Use sell_price field (which is stored in database) instead of price
@@ -1379,7 +1379,7 @@ ob_start();
         $isLowStock = $quantity > 0 && $quantity <= 5;
         $isOutOfStock = $quantity == 0;
         $dateAdded = isset($item['date_added']) ? $item['date_added']->toDateTime()->format('M d, Y') : 'N/A';
-        
+
         // Stock level percentage (assume max stock is 50 for visual indicator)
         $maxStock = 50;
         $stockPercent = min(100, ($quantity / $maxStock) * 100);
@@ -1397,12 +1397,12 @@ ob_start();
             $upcValue = (!empty($item['barcode']) && !isset($item['sku']) || $item['barcode'] !== $item['sku']) ? $item['barcode'] : 'UPC-' . str_pad($itemId, 12, '0', STR_PAD_LEFT);
             $barcodeValue = !empty($item['barcode']) ? $item['barcode'] : (!empty($item['sku']) ? $item['sku'] : 'BC-' . str_pad($itemId, 10, '0', STR_PAD_LEFT));
           ?>
-          <div class="barcode-container" 
+          <div class="barcode-container"
                data-sku="<?php echo htmlspecialchars($skuValue); ?>"
                data-upc="<?php echo htmlspecialchars($upcValue); ?>"
                data-barcode="<?php echo htmlspecialchars($barcodeValue); ?>"
                data-mode="barcode"
-               style="display: flex; flex-direction: column; gap: 0.25rem; align-items: center; cursor: pointer; transition: all 0.2s; position: relative; padding: 0.25rem 0.5rem; border-radius: 6px;" 
+               style="display: flex; flex-direction: column; gap: 0.25rem; align-items: center; cursor: pointer; transition: all 0.2s; position: relative; padding: 0.25rem 0.5rem; border-radius: 6px;"
                onmousedown="handleBarcodePress(event, this)"
                onmouseup="handleBarcodeRelease(event, this)"
                onmouseleave="cancelBarcodePress(event, this)"
@@ -1480,8 +1480,8 @@ ob_start();
         </td>
         <td data-label="Actions">
           <div style="display: flex; gap: 0.375rem; justify-content: center;">
-            <a href="edit_item.php?id=<?php echo $itemId; ?>" 
-               class="btn btn-ghost btn-sm" 
+            <a href="edit_item.php?id=<?php echo $itemId; ?>"
+               class="btn btn-ghost btn-sm"
                style="padding: 0.375rem 0.5rem;"
                title="Edit Item">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
@@ -1489,9 +1489,10 @@ ob_start();
                 <path d="M18.5 2.5C18.8978 2.10217 19.4374 1.87868 20 1.87868C20.5626 1.87868 21.1022 2.10217 21.5 2.5C21.8978 2.89782 22.1213 3.43739 22.1213 4C22.1213 4.56261 21.8978 5.10217 21.5 5.5L12 15L8 16L9 12L18.5 2.5Z" stroke="currentColor" stroke-width="2"/>
               </svg>
             </a>
-            <button 
-              onclick="quickView('<?php echo $itemId; ?>')" 
-              class="btn btn-ghost btn-sm" 
+            <button
+              type="button"
+              data-item-id="<?php echo htmlspecialchars($itemId); ?>"
+              class="btn btn-ghost btn-sm js-quick-view"
               style="padding: 0.375rem 0.5rem; color: var(--inventory-primary);"
               title="Quick View">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
@@ -1499,9 +1500,11 @@ ob_start();
                 <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/>
               </svg>
             </button>
-            <button 
-              onclick="deleteItem('<?php echo $itemId; ?>', '<?php echo htmlspecialchars($item['name'] ?? 'this item'); ?>')" 
-              class="btn btn-ghost btn-sm" 
+            <button
+              type="button"
+              data-item-id="<?php echo htmlspecialchars($itemId); ?>"
+              data-item-name="<?php echo htmlspecialchars($item['name'] ?? 'this item'); ?>"
+              class="btn btn-ghost btn-sm js-delete-item"
               style="padding: 0.375rem 0.5rem; color: hsl(0 74% 24%);"
               title="Delete Item">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
@@ -1535,9 +1538,9 @@ ob_start();
       </tr>
     </thead>
     <tbody>
-      <?php 
+      <?php
       $printCounter = 1;
-      foreach ($allItems as $item): 
+      foreach ($allItems as $item):
         $itemId = (string)$item['_id'];
         $quantity = $item['quantity'] ?? 0;
         $price = (float)($item['sell_price'] ?? $item['price'] ?? 0);
@@ -1548,7 +1551,7 @@ ob_start();
         $maxStock = 50;
         $stockPercent = min(100, ($quantity / $maxStock) * 100);
         $stockLevel = $quantity > 5 ? 'high' : ($quantity > 0 ? 'medium' : 'low');
-        
+
         $skuValue = !empty($item['sku']) ? $item['sku'] : 'SKU-' . str_pad($itemId, 6, '0', STR_PAD_LEFT);
         $upcValue = !empty($item['barcode']) && $item['barcode'] !== $item['sku'] ? $item['barcode'] : 'UPC-' . str_pad($itemId, 12, '0', STR_PAD_LEFT);
         $barcodeValue = !empty($item['barcode']) ? $item['barcode'] : (!empty($item['sku']) ? $item['sku'] : 'BC-' . str_pad($itemId, 10, '0', STR_PAD_LEFT));
@@ -1557,7 +1560,7 @@ ob_start();
         <td data-label=""></td>
         <td data-label="#" style="color: var(--text-secondary); font-weight: 500;"><?php echo $printCounter++; ?></td>
         <td data-label="Barcode">
-          <div class="barcode-container" 
+          <div class="barcode-container"
                data-sku="<?php echo htmlspecialchars($skuValue); ?>"
                data-upc="<?php echo htmlspecialchars($upcValue); ?>"
                data-barcode="<?php echo htmlspecialchars($barcodeValue); ?>"
@@ -1619,17 +1622,17 @@ ob_start();
 <div class="mt-6" style="display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
   <!-- Summary -->
   <div class="text-sm text-secondary">
-    Showing <strong><?php echo $offset + 1; ?></strong> to <strong><?php echo min($offset + $itemsPerPage, $totalItems); ?></strong> of <strong><?php echo $totalItems; ?></strong> 
+    Showing <strong><?php echo $offset + 1; ?></strong> to <strong><?php echo min($offset + $itemsPerPage, $totalItems); ?></strong> of <strong><?php echo $totalItems; ?></strong>
     <?php echo $totalItems === 1 ? 'item' : 'items'; ?>
   </div>
-  
+
   <!-- Pagination Controls (AJAX) -->
   <?php if ($totalPages > 1): ?>
   <div id="pagination-controls" style="display: flex; gap: 0.25rem; align-items: center;">
     <!-- Previous Button -->
     <?php if ($currentPage > 1): ?>
-      <button onclick="goToPage(<?php echo $currentPage - 1; ?>)" 
-         class="btn btn-ghost btn-sm" 
+      <button onclick="goToPage(<?php echo $currentPage - 1; ?>)"
+         class="btn btn-ghost btn-sm"
          style="padding: 0.5rem 0.75rem;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
           <path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1644,18 +1647,18 @@ ob_start();
         Previous
       </button>
     <?php endif; ?>
-    
+
     <!-- Page Numbers -->
     <div style="display: flex; gap: 0.25rem;">
       <?php
       $startPage = max(1, $currentPage - 2);
       $endPage = min($totalPages, $currentPage + 2);
-      
+
       // Show first page if not in range
       if ($startPage > 1):
       ?>
-        <button onclick="goToPage(1)" 
-           class="btn btn-ghost btn-sm" 
+        <button onclick="goToPage(1)"
+           class="btn btn-ghost btn-sm"
            style="min-width: 2.5rem; padding: 0.5rem;">
           1
         </button>
@@ -1663,39 +1666,39 @@ ob_start();
         <span style="padding: 0.5rem; color: var(--text-muted);">...</span>
         <?php endif; ?>
       <?php endif; ?>
-      
+
       <?php for ($page = $startPage; $page <= $endPage; $page++): ?>
         <?php if ($page === $currentPage): ?>
-          <button class="btn btn-primary btn-sm" 
+          <button class="btn btn-primary btn-sm"
                   style="min-width: 2.5rem; padding: 0.5rem; font-weight: 600;">
             <?php echo $page; ?>
           </button>
         <?php else: ?>
-          <button onclick="goToPage(<?php echo $page; ?>)" 
-             class="btn btn-ghost btn-sm" 
+          <button onclick="goToPage(<?php echo $page; ?>)"
+             class="btn btn-ghost btn-sm"
              style="min-width: 2.5rem; padding: 0.5rem;">
             <?php echo $page; ?>
           </button>
         <?php endif; ?>
       <?php endfor; ?>
-      
+
       <!-- Show last page if not in range -->
       <?php if ($endPage < $totalPages): ?>
         <?php if ($endPage < $totalPages - 1): ?>
         <span style="padding: 0.5rem; color: var(--text-muted);">...</span>
         <?php endif; ?>
-        <button onclick="goToPage(<?php echo $totalPages; ?>)" 
-           class="btn btn-ghost btn-sm" 
+        <button onclick="goToPage(<?php echo $totalPages; ?>)"
+           class="btn btn-ghost btn-sm"
            style="min-width: 2.5rem; padding: 0.5rem;">
           <?php echo $totalPages; ?>
         </button>
       <?php endif; ?>
     </div>
-    
+
     <!-- Next Button -->
     <?php if ($currentPage < $totalPages): ?>
-      <button onclick="goToPage(<?php echo $currentPage + 1; ?>)" 
-         class="btn btn-ghost btn-sm" 
+      <button onclick="goToPage(<?php echo $currentPage + 1; ?>)"
+         class="btn btn-ghost btn-sm"
          style="padding: 0.5rem 0.75rem;">
         Next
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -1712,7 +1715,7 @@ ob_start();
     <?php endif; ?>
   </div>
   <?php endif; ?>
-  
+
   <!-- Clear Filters -->
   <?php if ($filterType !== 'all' || !empty($searchQuery)): ?>
   <div>
@@ -1742,7 +1745,7 @@ ob_start();
         </svg>
       </button>
     </div>
-    
+
     <!-- Modal Body -->
     <div style="overflow-y: auto; max-height: calc(90vh - 200px);">
       <!-- Loading State -->
@@ -1753,10 +1756,10 @@ ob_start();
         </svg>
         <p style="margin-top: 1.5rem; color: hsl(240 5% 50%); font-weight: 500;">Loading item details...</p>
       </div>
-      
+
       <!-- Content (Hidden initially) -->
       <div id="qv-content" style="display: none;">
-        
+
         <!-- Tabs -->
         <div style="border-bottom: 1px solid hsl(240 6% 90%); background: hsl(240 5% 98%);">
           <div style="display: flex; padding: 0 1.5rem;">
@@ -1771,7 +1774,7 @@ ob_start();
             </button>
           </div>
         </div>
-        
+
         <div style="padding: 1.5rem;">
           <!-- Tab: Details -->
           <div id="qv-tab-details" class="qv-tab-content" style="display: block;">
@@ -1793,15 +1796,15 @@ ob_start();
                 <div style="font-weight: 600; color: hsl(240 10% 10%); font-size: 0.8125rem;" id="qv-lifespan">-</div>
               </div>
             </div>
-            
+
             <div style="margin-bottom: 1.5rem; padding: 1rem; background: hsl(240 5% 98%); border-radius: 8px; border: 1px solid hsl(240 6% 90%);">
               <div style="font-size: 0.625rem; font-weight: 600; color: hsl(240 5% 50%); margin-bottom: 0.5rem; text-transform: uppercase; letter-spacing: 0.05em;">Description</div>
               <div style="font-weight: 500; line-height: 1.5; color: hsl(240 5% 35%); font-size: 0.8125rem;" id="qv-description">-</div>
             </div>
-            
+
             <!-- Bottom Row: Pricing Left, Inventory Right -->
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
-              
+
               <!-- Pricing Card (Bottom Left) -->
               <div style="background: linear-gradient(135deg, hsl(143 85% 98%) 0%, hsl(143 85% 95%) 100%); border: 1px solid hsl(143 80% 85%); border-radius: 10px; padding: 1.25rem;">
                 <div style="display: flex; align-items: center; gap: 0.625rem; margin-bottom: 1rem;">
@@ -1827,7 +1830,7 @@ ob_start();
                   </div>
                 </div>
               </div>
-              
+
               <!-- Stock & Inventory Card (Bottom Right) -->
               <div style="background: linear-gradient(135deg, hsl(214 95% 96%) 0%, hsl(214 95% 93%) 100%); border: 1px solid hsl(214 90% 80%); border-radius: 10px; padding: 1.25rem;">
                 <div style="display: flex; align-items: center; gap: 0.625rem; margin-bottom: 1rem;">
@@ -1856,10 +1859,10 @@ ob_start();
                   </div>
                 </div>
               </div>
-              
+
             </div>
           </div>
-          
+
           <!-- Tab: Specifications -->
           <div id="qv-tab-specs" class="qv-tab-content" style="display: none;">
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;">
@@ -1877,7 +1880,7 @@ ob_start();
               </div>
             </div>
           </div>
-          
+
           <!-- Tab: Additional Info -->
           <div id="qv-tab-additional" class="qv-tab-content" style="display: none;">
             <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;">
@@ -1898,7 +1901,7 @@ ob_start();
         </div>
       </div>
     </div>
-    
+
     <!-- Modal Footer -->
     <div style="padding: 1.5rem 2rem; border-top: 1px solid hsl(240 6% 90%); display: flex; justify-content: space-between; align-items: center; background: linear-gradient(180deg, white 0%, hsl(240 5% 98%) 100%);">
       <button onclick="closeQuickView()" style="padding: 0.625rem 1.25rem; border: 1px solid hsl(240 6% 85%); border-radius: 8px; background: white; cursor: pointer; font-weight: 500;">Close</button>
@@ -1989,15 +1992,15 @@ function toggleBulkMode() {
   const bulkCheckboxes = document.querySelectorAll('.bulk-checkbox');
   const bulkActionsBar = document.getElementById('bulk-actions-bar');
   const bulkModeBtn = document.getElementById('bulk-mode-btn');
-  
+
   bulkCheckboxes.forEach(cb => {
     cb.style.display = bulkModeActive ? 'inline-block' : 'none';
     if (!bulkModeActive) cb.checked = false;
   });
-  
+
   bulkActionsBar.style.display = bulkModeActive ? 'flex' : 'none';
   bulkModeBtn.textContent = bulkModeActive ? 'Exit Bulk Mode' : 'Bulk Select';
-  
+
   if (!bulkModeActive) {
     selectedItems.clear();
     updateSelectedCount();
@@ -2008,7 +2011,7 @@ function toggleSelectAll() {
   const headerCheckbox = document.getElementById('header-checkbox');
   const itemCheckboxes = document.querySelectorAll('.item-checkbox');
   const isChecked = headerCheckbox.checked;
-  
+
   itemCheckboxes.forEach(cb => {
     cb.checked = isChecked;
     const itemId = cb.dataset.itemId;
@@ -2018,22 +2021,22 @@ function toggleSelectAll() {
       selectedItems.delete(itemId);
     }
   });
-  
+
   updateSelectedCount();
 }
 
 function updateSelectedCount() {
   const itemCheckboxes = document.querySelectorAll('.item-checkbox');
   selectedItems.clear();
-  
+
   itemCheckboxes.forEach(cb => {
     if (cb.checked) selectedItems.add(cb.dataset.itemId);
   });
-  
+
   const count = selectedItems.size;
   const countEl = document.getElementById('selected-count');
   countEl.textContent = `${count} item${count !== 1 ? 's' : ''} selected`;
-  
+
   // Update header checkbox state
   const headerCheckbox = document.getElementById('header-checkbox');
   if (count === 0) {
@@ -2061,7 +2064,7 @@ function bulkDelete() {
     alert('Please select items to delete');
     return;
   }
-  
+
   if (confirm(`Are you sure you want to delete ${selectedItems.size} item${selectedItems.size !== 1 ? 's' : ''}?`)) {
     alert('Deleting items... (feature coming soon)');
   }
@@ -2073,17 +2076,17 @@ function bulkDelete() {
 function loadInventory(params = {}) {
   const url = new URL('/api/inventory.php', window.location.origin);
   const currentParams = new URLSearchParams(window.location.search);
-  
+
   // Merge current params with new ones
   for (const [key, value] of currentParams.entries()) {
     if (!params.hasOwnProperty(key)) {
       params[key] = value;
     }
   }
-  
+
   // Set action
   url.searchParams.set('action', 'list');
-  
+
   // Apply all params
   Object.keys(params).forEach(key => {
     const value = params[key];
@@ -2093,13 +2096,13 @@ function loadInventory(params = {}) {
       url.searchParams.delete(key);
     }
   });
-  
+
   // Show loading state
   const tableContainer = document.querySelector('.inventory-table-container');
   const statsGrid = document.querySelector('.inventory-stats-grid');
   if (tableContainer) tableContainer.classList.add('inventory-loading');
   if (statsGrid) statsGrid.classList.add('filter-loading');
-  
+
   // Fetch data
   fetch(url.toString())
     .then(response => response.json())
@@ -2107,13 +2110,13 @@ function loadInventory(params = {}) {
       if (data.success) {
         // Update stats
         updateStats(data.stats);
-        
+
         // Update table
         updateTable(data.items);
-        
+
         // Update pagination
         updatePagination(data.pagination);
-        
+
         // Update URL without reload
         const newUrl = new URL(window.location.href);
         Object.keys(params).forEach(key => {
@@ -2142,7 +2145,7 @@ function updateStats(stats) {
   const alertsEl = document.getElementById('stat-alerts');
   const alertsDetailEl = document.getElementById('stat-alerts-detail');
   const itemsPageEl = document.getElementById('stat-items-page');
-  
+
   // Remove skeleton loaders and show values with responsive formatting
   if (totalItemsEl) {
     totalItemsEl.textContent = ''; // Clear skeleton
@@ -2173,7 +2176,7 @@ function updateStats(stats) {
   if (itemsPageEl) {
     itemsPageEl.textContent = `${formatShortNumber(stats.total_items)} total items`;
   }
-  
+
   // Setup resize observer for responsive stat values
   setupStatResizeObserver();
 }
@@ -2181,10 +2184,10 @@ function updateStats(stats) {
 // Format number with K, M, B, T suffixes
 function formatShortNumber(num, isCurrency = false) {
   if (num === null || num === undefined || isNaN(num)) return '0';
-  
+
   const absNum = Math.abs(num);
   const sign = num < 0 ? '-' : '';
-  
+
   if (absNum >= 1e12) {
     return sign + (absNum / 1e12).toFixed(absNum >= 10e12 ? 0 : 1).replace(/\.0$/, '') + 'T';
   }
@@ -2203,50 +2206,50 @@ function formatShortNumber(num, isCurrency = false) {
 // Try to fit value in container, use short format if needed
 function fitStatValue(element, value, isCurrency = false) {
   if (!element) return;
-  
-  const symbol = isCurrency ? '<?php echo CurrencyHelper::symbol(); ?>' : '';
-  const fullFormatted = isCurrency 
-    ? symbol + value.toLocaleString() 
+
+  const symbol = isCurrency ? <?php echo json_encode((string)CurrencyHelper::symbol(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?> : '';
+  const fullFormatted = isCurrency
+    ? symbol + value.toLocaleString()
     : value.toLocaleString();
-  const shortFormatted = isCurrency 
-    ? symbol + formatShortNumber(value) 
+  const shortFormatted = isCurrency
+    ? symbol + formatShortNumber(value)
     : formatShortNumber(value);
-  
+
   // Store both formats
   element.dataset.fullFormat = fullFormatted;
   element.dataset.shortFormat = shortFormatted;
-  
+
   // Get the parent card's actual width
   const parent = element.closest('.inventory-stat-card');
   if (!parent) {
     element.textContent = shortFormatted;
     return;
   }
-  
+
   // For values >= 1000, check if full format fits
   const cardWidth = parent.offsetWidth;
-  
+
   // Always use short format if value >= 1000 and card is narrow
   if (value >= 1000 && cardWidth < 200) {
     element.textContent = shortFormatted;
     element.title = fullFormatted;
     return;
   }
-  
+
   // Measure the text width with the element's actual font
   const computedStyle = window.getComputedStyle(element);
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   ctx.font = `${computedStyle.fontWeight} ${computedStyle.fontSize} ${computedStyle.fontFamily}`;
-  
+
   const fullWidth = ctx.measureText(fullFormatted).width;
-  
+
   // Available width = card width - padding - label space
   const availableWidth = Math.max(50, cardWidth - 70);
-  
+
   // Use short format if full doesn't fit
   const useShort = fullWidth > availableWidth;
-  
+
   element.textContent = useShort ? shortFormatted : fullFormatted;
   element.title = fullFormatted; // Show full value on hover
 }
@@ -2255,11 +2258,11 @@ function fitStatValue(element, value, isCurrency = false) {
 function setupStatResizeObserver() {
   const statsGrid = document.getElementById('stats-grid');
   if (!statsGrid) return;
-  
+
   // Prevent duplicate observers
   if (statsGrid.dataset.observerSet) return;
   statsGrid.dataset.observerSet = 'true';
-  
+
   const updateAllStats = () => {
     const elements = [
       { el: document.getElementById('stat-total-items'), isCurrency: false },
@@ -2267,7 +2270,7 @@ function setupStatResizeObserver() {
       { el: document.getElementById('stat-total-value'), isCurrency: true },
       { el: document.getElementById('stat-alerts'), isCurrency: false }
     ];
-    
+
     elements.forEach(({ el, isCurrency }) => {
       if (el && el.dataset.rawValue !== undefined) {
         const value = parseFloat(el.dataset.rawValue);
@@ -2277,25 +2280,25 @@ function setupStatResizeObserver() {
       }
     });
   };
-  
+
   // Initial fit check after DOM settles
   requestAnimationFrame(() => {
     updateAllStats();
   });
-  
+
   // ResizeObserver for container size changes
   const resizeObserver = new ResizeObserver(() => {
     clearTimeout(window.statResizeTimeout);
     window.statResizeTimeout = setTimeout(updateAllStats, 50);
   });
-  
+
   resizeObserver.observe(statsGrid);
-  
+
   // Observe each stat card
   document.querySelectorAll('.inventory-stat-card').forEach(card => {
     resizeObserver.observe(card);
   });
-  
+
   // Window resize as backup
   window.addEventListener('resize', () => {
     clearTimeout(window.statResizeTimeout);
@@ -2307,51 +2310,91 @@ function setupStatResizeObserver() {
 function generateBarcodeValues(item) {
   // Helper to check if value exists and is not empty
   const isValid = (val) => val && typeof val === 'string' && val.trim() !== '';
-  
+
   // SKU: use item.sku if valid, otherwise generate
-  const skuValue = isValid(item.sku) 
+  const skuValue = isValid(item.sku)
     ? item.sku.trim()
     : `SKU-${String(item.id).padStart(6, '0')}`;
-  
+
   // UPC: use item.barcode if valid and different from SKU, otherwise generate
   const upcValue = isValid(item.barcode) && item.barcode !== item.sku
     ? item.barcode.trim()
     : `UPC-${String(item.id).padStart(12, '0')}`;
-  
+
   // Barcode: prefer item.barcode, fallback to item.sku, then generate
   const barcodeValue = isValid(item.barcode)
     ? item.barcode.trim()
     : isValid(item.sku)
       ? item.sku.trim()
       : `BC-${String(item.id).padStart(10, '0')}`;
-  
+
   return { skuValue, upcValue, barcodeValue };
 }
+
+function escapeHtml(value) {
+  const entities = {
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#039;'
+  };
+  return String(value ?? '').replace(/[&<>"']/g, function(character) {
+    return entities[character];
+  });
+}
+
+function safeNumber(value, fallback = 0) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+}
+
+document.addEventListener('click', function(event) {
+  const quickViewButton = event.target.closest('.js-quick-view');
+  if (quickViewButton) {
+    quickView(quickViewButton.dataset.itemId || '');
+    return;
+  }
+
+  const deleteButton = event.target.closest('.js-delete-item');
+  if (deleteButton) {
+    deleteItem(deleteButton.dataset.itemId || '', deleteButton.dataset.itemName || 'this item');
+  }
+});
 
 function updateTable(items) {
   const tbody = document.querySelector('.inventory-table tbody');
   if (!tbody) return;
-  
+
   if (items.length === 0) {
     tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; padding: 2rem; color: var(--text-secondary);">No items found</td></tr>';
     return;
   }
-  
+
   tbody.innerHTML = items.map(item => {
     const { skuValue, upcValue, barcodeValue } = generateBarcodeValues(item);
+    const itemId = escapeHtml(item.id);
+    const itemName = escapeHtml(item.name || 'Unnamed Item');
+    const safeSku = escapeHtml(skuValue);
+    const safeUpc = escapeHtml(upcValue);
+    const safeBarcode = escapeHtml(barcodeValue);
+    const stockLevel = ['high', 'medium', 'low'].includes(item.stock_level) ? item.stock_level : 'low';
+    const stockPercent = Math.max(0, Math.min(100, safeNumber(item.stock_percent, 0)));
+    const quantity = safeNumber(item.quantity, 0);
+
     return `
-    <tr data-item-id="${item.id}">
+    <tr data-item-id="${itemId}">
       <td>
-        <input type="checkbox" class="bulk-checkbox item-checkbox" data-item-id="${item.id}" style="display: none; width: 18px; height: 18px; cursor: pointer;" onclick="updateSelectedCount()">
+        <input type="checkbox" class="bulk-checkbox item-checkbox" data-item-id="${itemId}" style="display: none; width: 18px; height: 18px; cursor: pointer;" onclick="updateSelectedCount()">
       </td>
-      <td style="color: var(--text-secondary); font-weight: 500;">${item.counter}</td>
+      <td style="color: var(--text-secondary); font-weight: 500;">${safeNumber(item.counter, 0)}</td>
       <td>
-        <div class="barcode-container" 
-             data-sku="${skuValue}"
-             data-upc="${upcValue}"
-             data-barcode="${barcodeValue}"
+        <div class="barcode-container"
+             data-sku="${safeSku}"
+             data-upc="${safeUpc}"
+             data-barcode="${safeBarcode}"
              data-mode="barcode"
-             style="display: flex; flex-direction: column; gap: 0.25rem; align-items: center; cursor: pointer; transition: all 0.2s; position: relative; padding: 0.25rem 0.5rem; border-radius: 6px;" 
+             style="display: flex; flex-direction: column; gap: 0.25rem; align-items: center; cursor: pointer; transition: all 0.2s; position: relative; padding: 0.25rem 0.5rem; border-radius: 6px;"
              onmousedown="handleBarcodePress(event, this)"
              onmouseup="handleBarcodeRelease(event, this)"
              onmouseleave="cancelBarcodePress(event, this)"
@@ -2364,9 +2407,9 @@ function updateTable(items) {
           <div style="position: absolute; top: -2px; right: -2px; opacity: 0; transition: opacity 0.2s;" class="mode-badge">
             <span style="display: inline-block; padding: 0.125rem 0.375rem; background: hsl(199 89% 48%); color: white; border-radius: 4px; font-size: 0.5rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">BAR</span>
           </div>
-          <svg class="barcode-svg" data-barcode="${barcodeValue}" style="max-width: 80px; height: 24px;"></svg>
+          <svg class="barcode-svg" data-barcode="${safeBarcode}" style="max-width: 80px; height: 24px;"></svg>
           <span class="barcode-text font-mono" style="font-size: 0.625rem; color: hsl(240 5% 50%); line-height: 1; display: flex; align-items: center; gap: 0.25rem;">
-            ${barcodeValue.substring(0, 12)}${barcodeValue.length > 12 ? '...' : ''}
+            ${safeBarcode.substring(0, 12)}${safeBarcode.length > 12 ? '...' : ''}
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="opacity: 0.5;" class="copy-icon">
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
             </svg>
@@ -2376,46 +2419,46 @@ function updateTable(items) {
       <td>
         <div style="display: flex; align-items: center; gap: 0.75rem;">
           <div style="width: 40px; height: 40px; background: var(--inventory-primary-light); border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--inventory-primary); font-size: 0.875rem;">
-            ${item.avatar_letter}
+            ${escapeHtml(item.avatar_letter || 'I')}
           </div>
           <div>
-            <div style="font-weight: 600; color: var(--text-primary);">${item.name}</div>
-            ${item.lifespan ? `<div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.125rem;">Lifespan: ${item.lifespan}</div>` : ''}
+            <div style="font-weight: 600; color: var(--text-primary);">${itemName}</div>
+            ${item.lifespan ? `<div style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 0.125rem;">Lifespan: ${escapeHtml(item.lifespan)}</div>` : ''}
           </div>
         </div>
       </td>
       <td>
-        <span class="inventory-badge inventory-badge-primary">${item.type}</span>
+        <span class="inventory-badge inventory-badge-primary">${escapeHtml(item.type || 'General')}</span>
       </td>
       <td>
-        <span style="font-weight: 600; color: var(--inventory-primary);">${item.price_formatted}</span>
+        <span style="font-weight: 600; color: var(--inventory-primary);">${escapeHtml(item.price_formatted || '')}</span>
       </td>
       <td>
         <div style="display: flex; align-items: center; gap: 0.5rem;">
-          <span style="font-weight: 700; color: var(--text-primary); min-width: 35px;">${item.quantity}</span>
+          <span style="font-weight: 700; color: var(--text-primary); min-width: 35px;">${quantity}</span>
           <div class="stock-level-bar">
-            <div class="stock-level-fill ${item.stock_level}" style="width: ${item.stock_percent}%;"></div>
+            <div class="stock-level-fill ${stockLevel}" style="width: ${stockPercent}%;"></div>
           </div>
         </div>
       </td>
       <td>
-        ${item.is_out_of_stock ? '<span class="inventory-badge inventory-badge-danger">Out of Stock</span>' : 
-          item.is_low_stock ? '<span class="inventory-badge inventory-badge-warning">Low Stock</span>' : 
+        ${item.is_out_of_stock ? '<span class="inventory-badge inventory-badge-danger">Out of Stock</span>' :
+          item.is_low_stock ? '<span class="inventory-badge inventory-badge-warning">Low Stock</span>' :
           '<span class="inventory-badge inventory-badge-success">In Stock</span>'}
       </td>
       <td>
-        <span style="font-weight: 600; color: var(--text-primary);">${item.value_formatted}</span>
+        <span style="font-weight: 600; color: var(--text-primary);">${escapeHtml(item.value_formatted || '')}</span>
       </td>
-      <td style="color: var(--text-secondary); font-size: 0.8125rem;">${item.date_added}</td>
+      <td style="color: var(--text-secondary); font-size: 0.8125rem;">${escapeHtml(item.date_added || '')}</td>
       <td>
         <div style="display: flex; gap: 0.375rem; justify-content: center;">
-          <a href="edit_item.php?id=${item.id}" class="btn btn-ghost btn-sm" style="padding: 0.375rem 0.5rem;" title="Edit Item">
+          <a href="edit_item.php?id=${encodeURIComponent(item.id || '')}" class="btn btn-ghost btn-sm" style="padding: 0.375rem 0.5rem;" title="Edit Item">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M11 4H4C3.46957 4 2.96086 4.21071 2.58579 4.58579C2.21071 4.96086 2 5.46957 2 6V20C2 20.5304 2.21071 21.0391 2.58579 21.4142C2.96086 21.7893 3.46957 22 4 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V13" stroke="currentColor" stroke-width="2"/><path d="M18.5 2.5C18.8978 2.10217 19.4374 1.87868 20 1.87868C20.5626 1.87868 21.1022 2.10217 21.5 2.5C21.8978 2.89782 22.1213 3.43739 22.1213 4C22.1213 4.56261 21.8978 5.10217 21.5 5.5L12 15L8 16L9 12L18.5 2.5Z" stroke="currentColor" stroke-width="2"/></svg>
           </a>
-          <button onclick="quickView('${item.id}')" class="btn btn-ghost btn-sm" style="padding: 0.375rem 0.5rem; color: var(--inventory-primary);" title="Quick View">
+          <button type="button" data-item-id="${itemId}" class="btn btn-ghost btn-sm js-quick-view" style="padding: 0.375rem 0.5rem; color: var(--inventory-primary);" title="Quick View">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M1 12C1 12 5 4 12 4C19 4 23 12 23 12C23 12 19 20 12 20C5 20 1 12 1 12Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/></svg>
           </button>
-          <button onclick="deleteItem('${item.id}', '${item.name}')" class="btn btn-ghost btn-sm" style="padding: 0.375rem 0.5rem; color: hsl(0 74% 24%);" title="Delete Item">
+          <button type="button" data-item-id="${itemId}" data-item-name="${itemName}" class="btn btn-ghost btn-sm js-delete-item" style="padding: 0.375rem 0.5rem; color: hsl(0 74% 24%);" title="Delete Item">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M3 6H5H21M19 6V20C19 20.5304 18.7893 21.0391 18.4142 21.4142C18.0391 21.7893 17.5304 22 17 22H7C6.46957 22 5.96086 21.7893 5.58579 21.4142C5.21071 21.0391 5 20.5304 5 20V6M8 6V4C8 3.46957 8.21071 2.96086 8.58579 2.58579C8.96086 2.21071 9.46957 2 10 2H14C14.5304 2 15.0391 2.21071 15.4142 2.58579C15.7893 2.96086 16 3.46957 16 4V6" stroke="currentColor" stroke-width="2"/></svg>
           </button>
         </div>
@@ -2423,149 +2466,12 @@ function updateTable(items) {
     </tr>
   `;
   }).join('');
-  
+
   // Render barcodes and sync to current mode after table update
   setTimeout(() => {
     renderBarcodes();
     syncBarcodesToCurrentMode();
   }, 150);
-}
-
-function updatePagination(pagination) {
-  // Update summary
-  const summaryEl = document.getElementById('pagination-summary');
-  if (summaryEl) {
-    summaryEl.innerHTML = `Showing <strong>${pagination.showing_from}</strong> to <strong>${pagination.showing_to}</strong> of <strong>${pagination.total_items}</strong> ${pagination.total_items === 1 ? 'item' : 'items'}`;
-  }
-  
-  // Rebuild pagination controls
-  const controls = document.getElementById('pagination-controls');
-  if (!controls || pagination.total_pages <= 1) {
-    if (controls) controls.style.display = 'none';
-    return;
-  }
-  
-  controls.style.display = 'flex';
-  
-  const currentPage = pagination.current_page;
-  const totalPages = pagination.total_pages;
-  const startPage = Math.max(1, currentPage - 2);
-  const endPage = Math.min(totalPages, currentPage + 2);
-  
-  let html = '';
-  
-  // Previous button
-  if (currentPage > 1) {
-    html += `
-      <button onclick="goToPage(${currentPage - 1})" class="btn btn-ghost btn-sm" style="padding: 0.5rem 0.75rem;">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        Previous
-      </button>
-    `;
-  } else {
-    html += `
-      <button class="btn btn-ghost btn-sm" disabled style="padding: 0.5rem 0.75rem; opacity: 0.5;">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <path d="M15 18L9 12L15 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        Previous
-      </button>
-    `;
-  }
-  
-  // Page numbers container
-  html += '<div style="display: flex; gap: 0.25rem;">';
-  
-  // First page if not in range
-  if (startPage > 1) {
-    html += `<button onclick="goToPage(1)" class="btn btn-ghost btn-sm" style="min-width: 2.5rem; padding: 0.5rem;">1</button>`;
-    if (startPage > 2) {
-      html += '<span style="padding: 0.5rem; color: var(--text-muted);">...</span>';
-    }
-  }
-  
-  // Page number buttons
-  for (let page = startPage; page <= endPage; page++) {
-    if (page === currentPage) {
-      html += `<button class="btn btn-primary btn-sm" style="min-width: 2.5rem; padding: 0.5rem; font-weight: 600;">${page}</button>`;
-    } else {
-      html += `<button onclick="goToPage(${page})" class="btn btn-ghost btn-sm" style="min-width: 2.5rem; padding: 0.5rem;">${page}</button>`;
-    }
-  }
-  
-  // Last page if not in range
-  if (endPage < totalPages) {
-    if (endPage < totalPages - 1) {
-      html += '<span style="padding: 0.5rem; color: var(--text-muted);">...</span>';
-    }
-    html += `<button onclick="goToPage(${totalPages})" class="btn btn-ghost btn-sm" style="min-width: 2.5rem; padding: 0.5rem;">${totalPages}</button>`;
-  }
-  
-  html += '</div>';
-  
-  // Next button
-  if (currentPage < totalPages) {
-    html += `
-      <button onclick="goToPage(${currentPage + 1})" class="btn btn-ghost btn-sm" style="padding: 0.5rem 0.75rem;">
-        Next
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <path d="M9 18L15 12L9 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </button>
-    `;
-  } else {
-    html += `
-      <button class="btn btn-ghost btn-sm" disabled style="padding: 0.5rem 0.75rem; opacity: 0.5;">
-        Next
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <path d="M9 18L15 12L9 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </button>
-    `;
-  }
-  
-  controls.innerHTML = html;
-}
-
-// ============================================
-// SEARCH & FILTERS (NO TOAST)
-// ============================================
-const searchInput = document.getElementById('inventory-search');
-if (searchInput) {
-  searchInput.addEventListener('input', debounce(function(e) {
-    const query = e.target.value.trim();
-    loadInventory({ search: query || null, page: 1 });
-  }, 600));
-}
-
-const statusFilter = document.getElementById('status-filter');
-if (statusFilter) {
-  statusFilter.addEventListener('change', function(e) {
-    loadInventory({ status: e.target.value, page: 1 });
-  });
-}
-
-const categoryFilter = document.getElementById('category-filter');
-if (categoryFilter) {
-  categoryFilter.addEventListener('change', function(e) {
-    loadInventory({ category: e.target.value, page: 1 });
-  });
-}
-
-const sortBy = document.getElementById('sort-by');
-if (sortBy) {
-  sortBy.addEventListener('change', function(e) {
-    loadInventory({ sort: e.target.value, page: 1 });
-  });
-}
-
-const sortOrder = document.getElementById('sort-order');
-if (sortOrder) {
-  sortOrder.addEventListener('change', function(e) {
-    loadInventory({ order: e.target.value, page: 1 });
-  });
 }
 
 const perPage = document.getElementById('per-page');
@@ -2592,13 +2498,13 @@ function sortTable(column) {
   const url = new URL(window.location.href);
   const currentSort = url.searchParams.get('sort') || 'name';
   const currentOrder = url.searchParams.get('order') || 'asc';
-  
+
   // Toggle order if clicking same column, otherwise default to asc
   let newOrder = 'asc';
   if (currentSort === column) {
     newOrder = currentOrder === 'asc' ? 'desc' : 'asc';
   }
-  
+
   // Load with new sort order (no page refresh)
   loadInventory({ sort: column, order: newOrder, page: 1 });
 }
@@ -2608,56 +2514,56 @@ function sortTable(column) {
 // ============================================
 async function quickView(itemId) {
   console.log('Quick view for item:', itemId);
-  
+
   const modal = document.getElementById('quickViewModal');
   const loading = document.getElementById('qv-loading');
   const content = document.getElementById('qv-content');
-  
+
   // Show modal with loading state
   modal.style.display = 'flex';
   loading.style.display = 'block';
   content.style.display = 'none';
-  
+
   try {
     // Fetch item details from API
-    const response = await fetch(`/api/inventory.php?action=get_item&id=${itemId}`);
+    const response = await fetch(`/api/inventory.php?action=get_item&id=${encodeURIComponent(itemId)}`);
     const data = await response.json();
-    
+
     if (!data.success) {
       throw new Error(data.error || 'Failed to load item details');
     }
-    
+
     const item = data.item;
-    
+
     // Populate modal with item data
     document.getElementById('qv-avatar').textContent = (item.name || 'I').charAt(0).toUpperCase();
     document.getElementById('qv-title').textContent = item.name || 'Unnamed Item';
     document.getElementById('qv-subtitle').textContent = `SKU: ${item.sku || item.barcode || 'N/A'}`;
-    
+
     // Basic Information
     document.getElementById('qv-barcode').textContent = item.barcode || 'N/A';
     document.getElementById('qv-sku').textContent = item.sku || 'N/A';
     document.getElementById('qv-type').textContent = item.type || 'General';
     document.getElementById('qv-lifespan').textContent = item.lifespan || 'N/A';
     document.getElementById('qv-description').textContent = item.description || 'No description available';
-    
+
     // Pricing
     const costPrice = parseFloat(item.cost_price || 0);
     const sellPrice = parseFloat(item.sell_price || 0);
     const taxRate = parseFloat(item.tax_rate || 0);
-    
+
     document.getElementById('qv-cost-price').textContent = formatCurrency(costPrice);
     document.getElementById('qv-sell-price').textContent = formatCurrency(sellPrice);
     document.getElementById('qv-tax-rate').textContent = taxRate + '%';
-    
+
     // Inventory
     const quantity = parseInt(item.quantity || 0);
     const minStock = parseInt(item.min_stock || 0);
     const maxStock = parseInt(item.max_stock || 0);
     const totalValue = quantity * sellPrice;
-    
+
     document.getElementById('qv-quantity').textContent = quantity;
-    
+
     // Status badge
     const statusBadge = document.getElementById('qv-status-badge');
     if (quantity === 0) {
@@ -2667,10 +2573,10 @@ async function quickView(itemId) {
     } else {
       statusBadge.innerHTML = '<span style="padding: 0.25rem 0.625rem; background: hsl(143 85% 96%); color: hsl(140 61% 35%); border: 1px solid hsl(143 85% 80%); border-radius: 6px; font-size: 0.6875rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.025em;">✓ Stock</span>';
     }
-    
+
     document.getElementById('qv-stock-range').textContent = `${minStock} - ${maxStock}`;
     document.getElementById('qv-total-value').textContent = formatCurrency(totalValue);
-    
+
     // Additional Details
     document.getElementById('qv-location').textContent = item.location || 'N/A';
     document.getElementById('qv-supplier').textContent = item.supplier || 'N/A';
@@ -2678,16 +2584,16 @@ async function quickView(itemId) {
     document.getElementById('qv-date-added').textContent = item.date_added_formatted || 'N/A';
     document.getElementById('qv-uom').textContent = item.unit_of_measure || 'pcs';
     document.getElementById('qv-reorder').textContent = item.reorder_point || 'N/A';
-    
+
     // Update edit button link
-    document.getElementById('qv-edit-btn').href = `edit_item?id=${itemId}`;
-    
+    document.getElementById('qv-edit-btn').href = `edit_item?id=${encodeURIComponent(itemId)}`;
+
     // Hide loading, show content
     loading.style.display = 'none';
     content.style.display = 'block';
-    
+
     console.log('✓ Quick view loaded successfully');
-    
+
   } catch (error) {
     console.error('Quick view error:', error);
     loading.innerHTML = `
@@ -2696,7 +2602,7 @@ async function quickView(itemId) {
         <path d="M12 8V12M12 16H12.01" stroke-linecap="round"/>
       </svg>
       <p style="margin-top: 1rem; color: hsl(0 74% 50%); font-weight: 600;">Failed to load item details</p>
-      <p style="margin-top: 0.5rem; color: var(--text-secondary); font-size: 0.875rem;">${error.message}</p>
+      <p style="margin-top: 0.5rem; color: var(--text-secondary); font-size: 0.875rem;">${escapeHtml(error.message)}</p>
       <button onclick="closeQuickView()" style="margin-top: 1rem; padding: 0.5rem 1rem; border: 1px solid var(--border-color); border-radius: 6px; background: white; cursor: pointer; font-weight: 500;">Close</button>
     `;
   }
@@ -2714,24 +2620,24 @@ function switchQvTab(tabName) {
   document.querySelectorAll('.qv-tab').forEach(tab => {
     tab.classList.remove('active');
   });
-  
+
   // Hide all tab contents
   document.querySelectorAll('.qv-tab-content').forEach(content => {
     content.style.display = 'none';
   });
-  
+
   // Activate selected tab
   const selectedTab = document.querySelector(`.qv-tab[data-tab="${tabName}"]`);
   if (selectedTab) {
     selectedTab.classList.add('active');
   }
-  
+
   // Show selected content
   const selectedContent = document.getElementById(`qv-tab-${tabName}`);
   if (selectedContent) {
     selectedContent.style.display = 'block';
   }
-  
+
   console.log('✓ Switched to tab:', tabName);
 }
 
@@ -2756,9 +2662,20 @@ document.addEventListener('keydown', function(e) {
 // DELETE ITEM (NO TOAST)
 // ============================================
 function deleteItem(id, name) {
-  if (confirm(`Delete "${name}"?\n\nThis action cannot be undone.`)) {
-    window.location.href = `delete_item?id=${id}`;
+  if (!confirm(`Delete "${name}"?\n\nThis action cannot be undone.`)) {
+    return;
   }
+
+  fetch(`delete_item?id=${encodeURIComponent(id)}`, { method: 'POST', credentials: 'same-origin' })
+    .then(function(response) {
+      if (!response.ok) {
+        throw new Error('Delete failed');
+      }
+      window.location.reload();
+    })
+    .catch(function() {
+      alert('Failed to delete the item. Please try again.');
+    });
 }
 
 // ============================================
@@ -2801,7 +2718,7 @@ function renderBarcodes() {
     console.warn('JsBarcode library not loaded yet');
     return;
   }
-  
+
   const barcodes = document.querySelectorAll('.barcode-svg');
   barcodes.forEach(svg => {
     const value = svg.getAttribute('data-barcode');
@@ -2844,21 +2761,21 @@ window.addEventListener('load', function() {
 function syncBarcodesToCurrentMode() {
   if (currentGlobalMode === 'barcode') return; // Already in default mode
   if (!modeConfig || !modeConfig[currentGlobalMode]) return; // Config not loaded yet
-  
+
   const allContainers = document.querySelectorAll('.barcode-container');
   const config = modeConfig[currentGlobalMode];
-  
+
   allContainers.forEach(container => {
     // Silently update without animations
     updateSingleBarcode(container, currentGlobalMode, config);
-    
+
     // Hide badges (no visual feedback needed for sync)
     const modeBadge = container.querySelector('.mode-badge');
     if (modeBadge) {
       modeBadge.style.opacity = '0';
     }
   });
-  
+
   // Update column header text without animation
   const headerLabel = document.getElementById('barcode-header-label');
   if (headerLabel) {
@@ -2867,7 +2784,7 @@ function syncBarcodesToCurrentMode() {
       textSpan.textContent = config.headerLabel;
     }
   }
-  
+
   console.log(`✓ Synced ${allContainers.length} barcodes to ${currentGlobalMode} mode`);
 }
 
@@ -2905,44 +2822,44 @@ let currentGlobalMode = 'barcode';
 function updateColumnHeader(mode) {
   const headerLabel = document.getElementById('barcode-header-label');
   if (!headerLabel) return;
-  
+
   const config = modeConfig[mode];
   const textSpan = headerLabel.querySelector('span:first-child');
   const indicator = headerLabel.querySelector('.mode-indicator');
-  
+
   if (textSpan && indicator) {
     // Update text
     textSpan.textContent = config.headerLabel;
-    
+
     // Update indicator color
     indicator.style.background = config.color;
     indicator.style.boxShadow = `0 0 0 2px ${config.color}33`;
-    
+
     // Show and pulse animation
     indicator.style.opacity = '1';
     indicator.style.transform = 'scale(1.8)';
-    
+
     setTimeout(() => {
       indicator.style.transform = 'scale(1)';
     }, 300);
-    
+
     // Fade out after 3 seconds
     setTimeout(() => {
       indicator.style.opacity = '0';
       indicator.style.transform = 'scale(0.5)';
     }, 3000);
   }
-  
+
   currentGlobalMode = mode;
 }
 
 function handleBarcodePress(event, element) {
   event.preventDefault();
   isLongPress = false;
-  
+
   // Add visual feedback for long press
   element.classList.add('long-pressing');
-  
+
   // Start long press timer (700ms)
   pressTimer = setTimeout(() => {
     isLongPress = true;
@@ -2956,16 +2873,16 @@ function handleBarcodeRelease(event, element) {
     clearTimeout(pressTimer);
     pressTimer = null;
   }
-  
+
   element.classList.remove('long-pressing');
-  
+
   // If it wasn't a long press, copy the value
   if (!isLongPress) {
     const currentMode = element.getAttribute('data-mode');
     const value = element.getAttribute(modeConfig[currentMode].attr);
     copyBarcodeValue(value, element);
   }
-  
+
   isLongPress = false;
 }
 
@@ -2975,7 +2892,7 @@ function cancelBarcodePress(event, element) {
     clearTimeout(pressTimer);
     pressTimer = null;
   }
-  
+
   element.classList.remove('long-pressing');
   isLongPress = false;
 }
@@ -2984,51 +2901,51 @@ function toggleBarcodeMode(container) {
   const currentMode = container.getAttribute('data-mode');
   const nextMode = modeConfig[currentMode].next;
   const nextConfig = modeConfig[nextMode];
-  
+
   // Update ALL barcode containers to keep them in sync
   const allContainers = document.querySelectorAll('.barcode-container');
   allContainers.forEach(barcodeContainer => {
     updateSingleBarcode(barcodeContainer, nextMode, nextConfig);
   });
-  
+
   // Update column header
   updateColumnHeader(nextMode);
-  
+
   // Visual feedback for triggered container
   container.style.background = 'hsl(214 95% 93%)';
   container.style.transform = 'scale(1.05)';
-  
+
   setTimeout(() => {
     container.style.background = 'hsl(240 5% 98%)';
     container.style.transform = 'scale(1)';
   }, 200);
-  
+
   // Show toast
   if (typeof Toast !== 'undefined') {
     Toast.info(`All codes switched to ${nextConfig.headerLabel} mode`, 1500);
   }
-  
+
   console.log(`✓ All codes toggled to ${nextMode} mode`);
 }
 
 function updateSingleBarcode(container, mode, config) {
   // Update mode attribute
   container.setAttribute('data-mode', mode);
-  
+
   // Get new value
   let newValue = container.getAttribute(config.attr);
-  
+
   // Skip if value is invalid
   if (!newValue || newValue === 'N/A' || newValue.trim() === '') {
     console.warn('Skipping invalid barcode value:', newValue);
     return;
   }
-  
+
   // Update barcode SVG
   const svg = container.querySelector('.barcode-svg');
   if (svg) {
     svg.setAttribute('data-barcode', newValue);
-    
+
     // Re-render barcode
     try {
       if (window.JsBarcode) {
@@ -3047,7 +2964,7 @@ function updateSingleBarcode(container, mode, config) {
       // Keep existing barcode on error
     }
   }
-  
+
   // Update text display
   const textSpan = container.querySelector('.barcode-text');
   if (textSpan) {
@@ -3058,14 +2975,14 @@ function updateSingleBarcode(container, mode, config) {
       textNode.textContent = displayValue;
     }
   }
-  
+
   // Update mode badge
   const badge = container.querySelector('.mode-badge span');
   if (badge) {
     badge.textContent = config.label;
     badge.style.background = config.color;
   }
-  
+
   // Show badge temporarily
   const modeBadge = container.querySelector('.mode-badge');
   if (modeBadge) {
@@ -3083,7 +3000,7 @@ function copyBarcodeValue(value, container) {
     container.style.background = 'hsl(143 85% 96%)';
     container.style.borderRadius = '6px';
     container.style.padding = '0.25rem 0.5rem';
-    
+
     // Change copy icon to checkmark temporarily
     const copyIcon = container.querySelector('.copy-icon');
     if (copyIcon) {
@@ -3091,7 +3008,7 @@ function copyBarcodeValue(value, container) {
       copyIcon.innerHTML = '<polyline points="20 6 9 17 4 12" stroke-linecap="round" stroke-linejoin="round"/>';
       copyIcon.style.stroke = 'hsl(140 61% 35%)';
       copyIcon.style.opacity = '1';
-      
+
       // Reset after 1 second
       setTimeout(() => {
         copyIcon.innerHTML = originalIcon;
@@ -3101,13 +3018,13 @@ function copyBarcodeValue(value, container) {
         container.style.padding = '0';
       }, 1000);
     }
-    
+
     // Show success toast
     const mode = container.getAttribute('data-mode').toUpperCase();
     if (typeof Toast !== 'undefined') {
       Toast.success(`${mode} copied: ${value}`, 2000);
     }
-    
+
     console.log(`✓ ${mode} copied to clipboard:`, value);
   }).catch(function(err) {
     console.error('Failed to copy:', err);
@@ -3121,8 +3038,8 @@ function copyBarcodeValue(value, container) {
 // APPLY NUMBER FORMAT API & INITIAL LOAD
 // ============================================
 window.addEventListener('load', function() {
-  const currencySymbol = '<?php echo CurrencyHelper::symbol(); ?>';
-  
+  const currencySymbol = <?php echo json_encode((string)CurrencyHelper::symbol(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+
   // Auto-apply formatting using NumberFormat API
   NumberFormat.autoApply(currencySymbol, {
     statCardsSelector: '.stat-value',
@@ -3130,7 +3047,7 @@ window.addEventListener('load', function() {
     tableValueSelector: '[data-label="Value"] span',
     tableMaxWidth: 70
   });
-  
+
   // Set print date for report header
   const contentHeader = document.querySelector('.content-header');
   if (contentHeader) {
@@ -3139,24 +3056,24 @@ window.addEventListener('load', function() {
     const formattedDate = now.toLocaleDateString('en-US', options);
     contentHeader.setAttribute('data-print-date', formattedDate);
   }
-  
+
   // ============================================
   // INITIAL DATA LOAD (Async for performance)
   // ============================================
   // Get initial parameters from URL or defaults
   const urlParams = new URLSearchParams(window.location.search);
-  
+
   // Get per_page from URL, localStorage, or default to 6
-  let perPageValue = parseInt(urlParams.get('per_page')) 
-    || parseInt(localStorage.getItem('inventory_per_page')) 
+  let perPageValue = parseInt(urlParams.get('per_page'))
+    || parseInt(localStorage.getItem('inventory_per_page'))
     || 6;
-  
+
   // Sync the select element with the actual value being used
   const perPageSelect = document.getElementById('per-page');
   if (perPageSelect) {
     perPageSelect.value = perPageValue;
   }
-  
+
   const initialParams = {
     search: urlParams.get('search') || '',
     status: urlParams.get('status') || 'all',
@@ -3166,7 +3083,7 @@ window.addEventListener('load', function() {
     page: parseInt(urlParams.get('page')) || 1,
     per_page: perPageValue
   };
-  
+
   // Load initial data via API
   initialLoadInventory(initialParams);
 });
@@ -3177,7 +3094,7 @@ window.addEventListener('load', function() {
 function initialLoadInventory(params) {
   const url = new URL('/api/inventory.php', window.location.origin);
   url.searchParams.set('action', 'list');
-  
+
   // Apply all params
   Object.keys(params).forEach(key => {
     const value = params[key];
@@ -3185,17 +3102,17 @@ function initialLoadInventory(params) {
       url.searchParams.set(key, value);
     }
   });
-  
+
   const loadingState = document.getElementById('loading-state');
   const emptyState = document.getElementById('empty-state');
   const loadingCard = document.getElementById('loading-card');
   const loadingProgress = document.getElementById('loading-progress');
-  
+
   // Update loading progress
   if (loadingProgress) {
     loadingProgress.textContent = `Fetching ${params.per_page} items per page...`;
   }
-  
+
   // Fetch data
   fetch(url.toString())
     .then(response => {
@@ -3206,7 +3123,7 @@ function initialLoadInventory(params) {
       if (data.success) {
         // Update stats
         updateStats(data.stats);
-        
+
         // Check if we have items
         if (data.items.length === 0 && data.pagination.total_items === 0) {
           // Show empty state
@@ -3215,7 +3132,7 @@ function initialLoadInventory(params) {
         } else {
           // We have items - hide loading card and show table
           if (loadingCard) loadingCard.style.display = 'none';
-          
+
           // Create table container if not exists
           let tableContainer = document.querySelector('.inventory-table-container');
           if (!tableContainer) {
@@ -3249,10 +3166,10 @@ function initialLoadInventory(params) {
             loadingCard.insertAdjacentHTML('afterend', tableHtml);
             tableContainer = document.querySelector('.inventory-table-container');
           }
-          
+
           // Update table with items
           updateTable(data.items);
-          
+
           // Update pagination
           updatePagination(data.pagination);
         }

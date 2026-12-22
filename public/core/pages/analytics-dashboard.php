@@ -922,8 +922,8 @@ const colors = {
 // ==============================================
 
 // Revenue Chart (Line Chart) - Shadcn Styled
-const revenueLabels = <?php echo json_encode($monthLabels); ?>;
-const revenueData = <?php echo json_encode($revenueData); ?>;
+const revenueLabels = <?php echo json_encode($monthLabels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+const revenueData = <?php echo json_encode($revenueData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
 // Progressive Line Chart with Easing (Shadcn Style)
 const revenueCanvas = document.getElementById('revenueChart');
@@ -1040,7 +1040,7 @@ new Chart(revenueCtx, {
 });
 
 // Orders Chart (Doughnut)
-const ordersData = <?php echo json_encode($ordersByType); ?>;
+const ordersData = <?php echo json_encode($ordersByType, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 new Chart(document.getElementById('ordersChart'), {
   type: 'doughnut',
   data: {
@@ -1062,7 +1062,7 @@ new Chart(document.getElementById('ordersChart'), {
 });
 
 // Stock Level Chart (Bar)
-const stockLevelData = <?php echo json_encode($stockLevelData); ?>;
+const stockLevelData = <?php echo json_encode($stockLevelData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 new Chart(document.getElementById('stockLevelChart'), {
   type: 'bar',
   data: {
@@ -1089,7 +1089,7 @@ new Chart(document.getElementById('stockLevelChart'), {
 
 <?php if ($showBirWidgets): ?>
 // BIR Compliance Chart (Doughnut)
-const birData = <?php echo json_encode($birByStatus); ?>;
+const birData = <?php echo json_encode($birByStatus, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 new Chart(document.getElementById('birChart'), {
   type: 'doughnut',
   data: {
@@ -1113,7 +1113,7 @@ new Chart(document.getElementById('birChart'), {
 
 // FDA Expiry Chart (Bar)
 <?php if ($showFdaWidgets): ?>
-const expiryData = <?php echo json_encode($expiryDistribution); ?>;
+const expiryData = <?php echo json_encode($expiryDistribution, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 new Chart(document.getElementById('expiryChart'), {
   type: 'bar',
   data: {
@@ -1140,8 +1140,8 @@ new Chart(document.getElementById('expiryChart'), {
 <?php endif; ?>
 
 // Inventory Trend Chart (Line)
-const inventoryTrendLabels = <?php echo json_encode($inventoryTrendLabels); ?>;
-const inventoryTrendData = <?php echo json_encode($inventoryTrendData); ?>;
+const inventoryTrendLabels = <?php echo json_encode($inventoryTrendLabels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+const inventoryTrendData = <?php echo json_encode($inventoryTrendData, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
 // Progressive Line Chart with Fast Easing (Shadcn Style)
 const inventoryCanvas = document.getElementById('inventoryTrendChart');
@@ -1257,7 +1257,7 @@ new Chart(inventoryCtx, {
 
 // Projects Chart (Doughnut) - Shadcn Styled
 <?php if ($showProjectsWidgets): ?>
-const projectsData = <?php echo json_encode($projectsByStatus); ?>;
+const projectsData = <?php echo json_encode($projectsByStatus, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 new Chart(document.getElementById('projectsChart'), {
   type: 'doughnut',
   data: {
@@ -1324,7 +1324,7 @@ new Chart(document.getElementById('projectsChart'), {
 <?php endif; ?>
 
 // Shipments Chart (Bar)
-const shipmentsData = <?php echo json_encode($shipmentsByStatus); ?>;
+const shipmentsData = <?php echo json_encode($shipmentsByStatus, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 new Chart(document.getElementById('shipmentsChart'), {
   type: 'bar',
   data: {
@@ -1600,7 +1600,7 @@ setInterval(() => {
 // APPLY NUMBER FORMAT API TO CURRENCY VALUES
 // ============================================
 window.addEventListener('load', function() {
-  const currencySymbol = '<?php echo CurrencyHelper::symbol(); ?>';
+  const currencySymbol = <?php echo json_encode((string)CurrencyHelper::symbol(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
   
   // Auto-apply formatting to KPI values (will skip percentages and non-currency)
   NumberFormat.autoApply(currencySymbol, {

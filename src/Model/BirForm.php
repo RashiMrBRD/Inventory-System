@@ -3,6 +3,7 @@
 namespace App\Model;
 
 use App\Service\DatabaseService;
+use App\Security\TenantScope;
 use MongoDB\Collection;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
@@ -36,10 +37,11 @@ class BirForm
                 $formData["status"] = "draft";
             }
 
-            // Add user_id from session if not present
-            if (!isset($formData["user_id"]) && isset($_SESSION["user_id"])) {
-                $formData["user_id"] = $_SESSION["user_id"];
+            $userId = TenantScope::currentUserId();
+            if ($userId === null) {
+                throw new \Exception('User not authenticated');
             }
+            $formData = TenantScope::stampDocument($formData);
 
             $result = $this->collection->insertOne($formData);
             return $result->getInsertedId()->__toString();
@@ -57,8 +59,7 @@ class BirForm
     public function findById(string $id): ?array
     {
         try {
-            $objectId = new ObjectId($id);
-            $form = $this->collection->findOne(["_id" => $objectId]);
+            $form = $this->collection->findOne(TenantScope::scopedIdFilter($id));
 
             if ($form) {
                 return $this->convertDocument($form);
@@ -90,10 +91,6 @@ class BirForm
             $currentUser = $user->findById($userId);
             $isAdmin = ($currentUser['access_level'] ?? 'user') === 'admin';
 
-            // Add user_id filter for non-admin users
-            if (!$isAdmin) {
-                $filters['user_id'] = $userId;
-            }
 
             $defaultOptions = [
                 "sort" => ["created_at" => -1],
@@ -102,7 +99,7 @@ class BirForm
 
             $options = array_merge($defaultOptions, $options);
 
-            $cursor = $this->collection->find($filters, $options);
+            $cursor = $this->collection->find(TenantScope::scopedFilter($filters), $options);
             $forms = [];
 
             foreach ($cursor as $doc) {
@@ -209,14 +206,16 @@ class BirForm
      */
     public function update(string $id, array $data): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
-            $objectId = new ObjectId($id);
+            unset($data['_id'], $data['user_id'], $data['tenant_id']);
 
             // Add updated timestamp
             $data["updated_at"] = new UTCDateTime();
 
             $result = $this->collection->updateOne(
-                ["_id" => $objectId],
+                TenantScope::scopedIdFilter($id),
                 ['$set' => $data],
             );
 
@@ -236,6 +235,8 @@ class BirForm
      */
     public function updateStatus(string $id, string $status): bool
     {
+        TenantScope::assertCanWrite();
+
         $validStatuses = [
             "draft",
             "submitted",
@@ -259,9 +260,10 @@ class BirForm
      */
     public function delete(string $id): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
-            $objectId = new ObjectId($id);
-            $result = $this->collection->deleteOne(["_id" => $objectId]);
+            $result = $this->collection->deleteOne(TenantScope::scopedIdFilter($id));
 
             return $result->getDeletedCount() > 0;
         } catch (\Exception $e) {
@@ -278,7 +280,7 @@ class BirForm
     public function count(array $filters = []): int
     {
         try {
-            return $this->collection->countDocuments($filters);
+            return $this->collection->countDocuments(TenantScope::scopedFilter($filters));
         } catch (\Exception $e) {
             error_log("Error counting BIR forms: " . $e->getMessage());
             return 0;
@@ -363,7 +365,7 @@ class BirForm
             }
 
             $pipeline = [
-                ['$match' => $match ?: (object) []],
+                ['$match' => TenantScope::scopedFilter($match)],
                 [
                     '$group' => [
                         "_id" => null,
@@ -400,6 +402,7 @@ class BirForm
 
             // Get total duties by form type
             $pipeline = [
+                ['$match' => TenantScope::scopedFilter()],
                 [
                     '$group' => [
                         "_id" => '$form_type',

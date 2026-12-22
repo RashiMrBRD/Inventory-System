@@ -8,6 +8,8 @@
 require_once __DIR__ . '/../../../vendor/autoload.php';
 
 use App\Controller\AuthController;
+use App\Helper\CsrfHelper;
+use App\Helper\HtmlHelper;
 use App\Service\SessionService;
 use App\Model\User as UserModel;
 use App\Service\SecurityEventService;
@@ -135,7 +137,7 @@ function parseUserAgent($userAgent) {
 }
 
 function logSecurityEvent(string $desc, string $type = 'security', array $meta = []): void {
-  if (!isset($_SESSION)) { session_start(); }
+  \App\Helper\SessionHelper::start();
   
   // Capture IP and location data
   $ip = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? $_SERVER['REMOTE_ADDR'] ?? '';
@@ -259,7 +261,7 @@ $message = '';
 $messageType = '';
 
 // Session flash support (e.g., redirects from join-team)
-if (!isset($_SESSION)) { session_start(); }
+\App\Helper\SessionHelper::start();
 if (empty($message) && !empty($_SESSION['profile_flash'])) {
     $flash = $_SESSION['profile_flash'];
     $message = $flash['message'] ?? '';
@@ -268,6 +270,12 @@ if (empty($message) && !empty($_SESSION['profile_flash'])) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo 'Invalid CSRF token';
+        exit;
+    }
+
     if (isset($_POST['action'])) {
         try {
             switch ($_POST['action']) {
@@ -284,7 +292,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'website' => trim($_POST['website'] ?? ''),
                         'telegram' => trim($_POST['telegram'] ?? ''),
                         'bio' => trim($_POST['bio'] ?? ''),
-                        'role' => $_POST['role'] ?? 'user',
                         'birthday' => trim($_POST['birthday'] ?? ''),
                         'education' => trim($_POST['education'] ?? ''),
                         'phone' => trim($_POST['phone'] ?? ''),
@@ -350,9 +357,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     
                     if (empty($oldPassword) || empty($newPassword)) {
                         $message = 'Both old and new passwords are required';
-                        $messageType = 'danger';
-                    } elseif (strlen($newPassword) < 6) {
-                        $message = 'New password must be at least 6 characters';
                         $messageType = 'danger';
                     } else {
                         $result = $authController->changePassword($userId, $oldPassword, $newPassword);
@@ -741,7 +745,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Post/Redirect/Get: avoid resubmission on refresh
     if (!headers_sent() && !empty($message)) {
-        if (!isset($_SESSION)) { session_start(); }
+        \App\Helper\SessionHelper::start();
         $_SESSION['profile_flash'] = ['message' => $message, 'type' => $messageType ?: 'info'];
         $redirectUrl = $_SERVER['PHP_SELF'];
         // preserve relevant query params if present
@@ -1665,7 +1669,7 @@ textarea {
                     </div>
                   </div>
                   <div class="card-content" style="display:grid; gap: 0.5rem;">
-                    <script id="activity-events-data" type="application/json"><?php echo json_encode($events); ?></script>
+                    <script id="activity-events-data" type="application/json"><?php echo json_encode($events, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?></script>
                     <?php foreach ($events as $ev): ?>
                       <div class="activity-row" data-type="<?php echo htmlspecialchars($ev['type'] ?? 'security'); ?>" style="display:flex; align-items:center; justify-content: space-between; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.5rem 0.75rem;">
                         <div style="display:flex; flex-direction: column; gap: 0.125rem;">
@@ -1873,7 +1877,7 @@ textarea {
                           <?php if ($isOwner): ?>
                             <div style="margin-top: 0.5rem; display:flex; gap: 0.5rem; align-items:center;">
                               <input type="text" readonly class="form-input" value="<?php echo htmlspecialchars($invite); ?>" style="max-width: 420px;">
-                              <button type="button" class="btn btn-secondary btn-sm" onclick="copyText('<?php echo htmlspecialchars($invite, ENT_QUOTES); ?>')">Copy Link</button>
+                              <button type="button" class="btn btn-secondary btn-sm" onclick="copyText(<?php echo HtmlHelper::jsArgument($invite); ?>)">Copy Link</button>
                             </div>
                             <form method="POST" style="margin-top: 0.5rem; display:flex; gap: 0.5rem; align-items:center;">
                               <input type="hidden" name="action" value="invite_team_email">
@@ -2126,10 +2130,10 @@ function updateHeaderAvatar(photoUrl) {
   const headerAvatar = document.getElementById('header-user-avatar');
   if (headerAvatar) {
     if (photoUrl) {
-      headerAvatar.innerHTML = `<img src="${photoUrl}" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">`;
+      headerAvatar.innerHTML = `<img src="${escapeHtml(photoUrl)}" alt="Profile" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">`;
     } else {
       // Show initial letter again
-      const username = '<?php echo addslashes($username ?? 'U'); ?>';
+      const username = <?php echo json_encode((string)($username ?? 'U'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
       const initial = username.charAt(0).toUpperCase();
       headerAvatar.innerHTML = `<span id="user-initial">${initial}</span>`;
     }
@@ -2185,13 +2189,13 @@ document.getElementById('profileForm')?.addEventListener('submit', function(e) {
 <?php if ($message && $messageType): ?>
 window.addEventListener('DOMContentLoaded', function() {
   if (typeof Toast !== 'undefined') {
-    Toast.<?php echo $messageType === 'success' ? 'success' : 'error'; ?>('<?php echo addslashes($message); ?>');
+    Toast.<?php echo $messageType === 'success' ? 'success' : 'error'; ?>(<?php echo json_encode((string)$message, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>);
   }
   
   <?php if ($messageType === 'success'): ?>
     // Update header avatar on successful upload/removal
     <?php if (isset($_POST['action']) && $_POST['action'] === 'upload_photo' && !empty($user['profile_photo'])): ?>
-      updateHeaderAvatar('<?php echo addslashes($user['profile_photo']); ?>');
+      updateHeaderAvatar(<?php echo json_encode((string)$user['profile_photo'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>);
     <?php elseif (isset($_POST['action']) && $_POST['action'] === 'remove_photo'): ?>
       updateHeaderAvatar(null);
     <?php endif; ?>
@@ -2200,7 +2204,7 @@ window.addEventListener('DOMContentLoaded', function() {
 <?php endif; ?>
 
 // ===== AJAX Pagination for Sessions =====
-let sessionsData = <?php echo json_encode($allSessionsList ?? []); ?>; // ALL sessions for client-side pagination
+let sessionsData = <?php echo json_encode($allSessionsList ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>; // ALL sessions for client-side pagination
 let sessionsCurrentPage = 1;
 let sessionsPerPage = 5;
 

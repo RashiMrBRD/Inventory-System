@@ -29,13 +29,10 @@ class NotificationRepository
      */
     public function getAll(array $filters = []): array
     {
-        // Check if current user is admin
-        $isAdmin = $this->isAdmin();
+        // Notifications are personal account data. Tenant administrators must
+        // not gain access to other users' notification contents.
+        $query = ['user_id' => $this->userId];
 
-        // Build query - admins see all notifications, regular users see only their own
-        $query = $isAdmin ? [] : ['user_id' => $this->userId];
-
-        error_log("DEBUG NotificationRepository::getAll() - isAdmin: " . ($isAdmin ? 'true' : 'false') . ", userId: {$this->userId}, query: " . json_encode($query));
 
         // Apply filters (handle both booleans and 'true'/'false' strings)
         if (array_key_exists('read', $filters) && $filters['read'] !== null && $filters['read'] !== '') {
@@ -59,7 +56,6 @@ class NotificationRepository
             $query['deleted'] = $deleted ? true : ['$ne' => true];
         }
 
-        error_log("DEBUG NotificationRepository::getAll() - final query: " . json_encode($query));
 
         // Always sort by created_at descending (newest first)
         $options = [
@@ -75,7 +71,6 @@ class NotificationRepository
             $notifications[] = $this->formatNotification($doc);
         }
 
-        error_log("DEBUG NotificationRepository::getAll() - returned " . count($notifications) . " notifications");
 
         return $notifications;
     }
@@ -85,11 +80,9 @@ class NotificationRepository
      */
     public function countBy(array $filters = []): int
     {
-        // Check if current user is admin
-        $isAdmin = $this->isAdmin();
-
-        // Build query - admins see all notifications, regular users see only their own
-        $query = $isAdmin ? [] : ['user_id' => $this->userId];
+        // Notifications are personal account data. Tenant administrators must
+        // not gain access to other users' notification contents.
+        $query = ['user_id' => $this->userId];
 
         if (array_key_exists('read', $filters) && $filters['read'] !== null && $filters['read'] !== '') {
             $read = is_string($filters['read']) ? ($filters['read'] === 'true') : (bool)$filters['read'];
@@ -118,11 +111,9 @@ class NotificationRepository
      */
     public function getUnreadCount(): int
     {
-        // Check if current user is admin
-        $isAdmin = $this->isAdmin();
-
-        // Build query - admins see all notifications, regular users see only their own
-        $query = $isAdmin ? [] : ['user_id' => $this->userId];
+        // Notifications are personal account data. Tenant administrators must
+        // not gain access to other users' notification contents.
+        $query = ['user_id' => $this->userId];
         $query['read'] = false;
         // Exclude dismissed/deleted; treat missing fields as not dismissed/deleted
         $query['dismissed'] = ['$ne' => true];
@@ -136,16 +127,13 @@ class NotificationRepository
      */
     public function getTrash(): array
     {
-        // Check if current user is admin
-        $isAdmin = $this->isAdmin();
-
-        // Build query - admins see all notifications, regular users see only their own
-        $query = $isAdmin ? [] : ['user_id' => $this->userId];
+        // Notifications are personal account data. Tenant administrators must
+        // not gain access to other users' notification contents.
+        $query = ['user_id' => $this->userId];
         $query['dismissed'] = true;
         // Only not-deleted (treat missing as not deleted)
         $query['deleted'] = ['$ne' => true];
 
-        error_log("DEBUG NotificationRepository::getTrash() - isAdmin: " . ($isAdmin ? 'true' : 'false') . ", userId: {$this->userId}, query: " . json_encode($query));
 
         $cursor = $this->collection->find(
             $query,
@@ -157,7 +145,6 @@ class NotificationRepository
             $notifications[] = $this->formatNotification($doc);
         }
 
-        error_log("DEBUG NotificationRepository::getTrash() - returned " . count($notifications) . " notifications");
 
         return $notifications;
     }
@@ -306,31 +293,4 @@ class NotificationRepository
         return date('M d, Y', $timestamp);
     }
 
-    /**
-     * Check if current user is admin
-     */
-    private function isAdmin(): bool
-    {
-        // Use the userId from constructor
-        if (!$this->userId) {
-            error_log("DEBUG NotificationRepository::isAdmin() - No userId provided");
-            return false;
-        }
-
-        // Load User model to check access level
-        $userModel = new \App\Model\User();
-        $user = $userModel->findById($this->userId);
-
-        if (!$user) {
-            error_log("DEBUG NotificationRepository::isAdmin() - User not found: " . $this->userId);
-            return false;
-        }
-
-        $accessLevel = $user['access_level'] ?? 'user';
-        $isAdmin = ($accessLevel === 'admin');
-
-        error_log("DEBUG NotificationRepository::isAdmin() - userId: {$this->userId}, access_level: {$accessLevel}, isAdmin: " . ($isAdmin ? 'true' : 'false'));
-
-        return $isAdmin;
-    }
 }

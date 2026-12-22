@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Helper\ClientIpHelper;
 use App\Helper\SessionHelper;
 use MongoDB\BSON\UTCDateTime;
 use MongoDB\Operation\FindOneAndUpdate;
@@ -10,12 +11,14 @@ class RateLimitService
 {
     private $collection;
     private array $config;
+    private array $trustedProxies;
     private SecurityEventService $securityEventService;
 
     public function __construct(?array $rateLimitConfig = null)
     {
         $appConfig = require __DIR__ . '/../../config/app.php';
         $this->config = $rateLimitConfig ?? ($appConfig['api']['rate_limit'] ?? []);
+        $this->trustedProxies = $appConfig['security']['trusted_proxies'] ?? [];
 
         $db = DatabaseService::getInstance();
         $this->collection = $db->getCollection('rate_limits');
@@ -139,15 +142,6 @@ class RateLimitService
 
     private function getClientIp(): string
     {
-        if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-            return (string)$_SERVER['HTTP_CLIENT_IP'];
-        }
-
-        if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $forwardedFor = explode(',', (string)$_SERVER['HTTP_X_FORWARDED_FOR']);
-            return trim((string)$forwardedFor[0]);
-        }
-
-        return (string)($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+        return ClientIpHelper::resolve($_SERVER, $this->trustedProxies);
     }
 }

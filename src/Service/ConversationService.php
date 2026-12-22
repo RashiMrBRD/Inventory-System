@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Security\TenantScope;
 use MongoDB\BSON\UTCDateTime;
 
 class ConversationService
@@ -18,7 +19,7 @@ class ConversationService
     private function ensureIndexes(): void
     {
         try {
-            $this->collection->createIndex(['team_id' => 1, 'channel' => 1, 'created_at' => -1]);
+            $this->collection->createIndex(['tenant_id' => 1, 'team_id' => 1, 'channel' => 1, 'created_at' => -1]);
             $this->collection->createIndex(['participants' => 1]);
         } catch (\Throwable $e) {
             // ignore
@@ -27,8 +28,14 @@ class ConversationService
 
     public function postMessage(string $userId, string $username, string $message, array $opts = []): bool
     {
+        $tenantId = TenantScope::currentTenantId();
+        if ($tenantId === null) {
+            return false;
+        }
+
         $doc = [
             'message' => $message,
+            'tenant_id' => $tenantId,
             'user_id' => $userId,
             'username' => $username,
             'team_id' => $opts['team_id'] ?? null,
@@ -50,7 +57,7 @@ class ConversationService
         if (!empty($filter['team_id'])) $query['team_id'] = $filter['team_id'];
         if (!empty($filter['channel'])) $query['channel'] = $filter['channel'];
         try {
-            $cursor = $this->collection->find($query, ['sort' => ['created_at' => -1], 'limit' => $limit]);
+            $cursor = $this->collection->find(TenantScope::scopedFilter($query), ['sort' => ['created_at' => -1], 'limit' => $limit]);
             $out = [];
             foreach ($cursor as $doc) {
                 $out[] = [

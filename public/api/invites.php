@@ -1,13 +1,13 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Invite Link API Endpoints
  * Handles invite link generation, validation, and management
  */
 
 header('Content-Type: application/json');
-session_start();
+\App\Helper\SessionHelper::start();
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\InviteController;
 use App\Controller\AuthController;
@@ -22,7 +22,8 @@ if (!$isPublicValidation) {
     $authController = new AuthController();
 
     // Check authentication
-    if (!isset($_SESSION['user_id'])) {
+    $apiAuthController = new \App\Controller\AuthController();
+    if (!$apiAuthController->isLoggedIn()) {
         http_response_code(401);
         echo json_encode(['success' => false, 'message' => 'Unauthorized']);
         exit;
@@ -35,6 +36,12 @@ if (!$isPublicValidation) {
         echo json_encode(['success' => false, 'message' => 'User not found']);
         exit;
     }
+}
+
+if (\App\Helper\CsrfHelper::isUnsafeMethod((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) && !\App\Helper\CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
+    exit;
 }
 
 try {

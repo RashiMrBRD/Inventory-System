@@ -8,6 +8,7 @@ require_once __DIR__ . "/../../../vendor/autoload.php";
 
 use App\Controller\AuthController;
 use App\Helper\CurrencyHelper;
+use App\Helper\HtmlHelper;
 use App\Service\BIRService;
 use App\Model\BirForm;
 use App\Helper\NotificationHelper;
@@ -399,9 +400,7 @@ ob_start();
             <div class="status-buttons" style="display: flex; gap: 0.25rem; flex-wrap: wrap;">
               <?php foreach ($statusConfig as $value => $status): ?>
                 <button
-                  onclick="updateFormStatus('<?php echo $form[
-                      "_id"
-                  ]; ?>', '<?php echo $value; ?>')"
+                  onclick="updateFormStatus(<?php echo HtmlHelper::jsArgument($form["_id"] ?? ""); ?>, <?php echo HtmlHelper::jsArgument($value); ?>)"
                   style="
                     background: <?php echo $currentStatus === $value
                         ? $status["bg"]
@@ -457,24 +456,18 @@ $value
           </td>
           <td style="padding: 1rem 1.5rem;">
             <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
-              <button onclick="viewForm('<?php echo $form[
-                  "_id"
-              ]; ?>')" style="padding: 0.5rem; border-radius: 0.5rem; border: 1px solid #e2e8f0; background: white; color: #475569; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1';" onmouseout="this.style.background='white'; this.style.borderColor='#e2e8f0';" title="View Form">
+              <button onclick="viewForm(<?php echo HtmlHelper::jsArgument($form["_id"] ?? ""); ?>)" style="padding: 0.5rem; border-radius: 0.5rem; border: 1px solid #e2e8f0; background: white; color: #475569; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1';" onmouseout="this.style.background='white'; this.style.borderColor='#e2e8f0';" title="View Form">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M1 12C1 12 5 4 12 4C19 4 23 12 23 12C23 12 19 20 12 20C5 20 1 12 1 12Z"/>
                   <circle cx="12" cy="12" r="3"/>
                 </svg>
               </button>
-              <button onclick="downloadForm('<?php echo $form[
-                  "_id"
-              ]; ?>')" style="padding: 0.5rem; border-radius: 0.5rem; border: 1px solid #e2e8f0; background: white; color: #475569; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1';" onmouseout="this.style.background='white'; this.style.borderColor='#e2e8f0';" title="Download PDF">
+              <button onclick="downloadForm(<?php echo HtmlHelper::jsArgument($form["_id"] ?? ""); ?>)" style="padding: 0.5rem; border-radius: 0.5rem; border: 1px solid #e2e8f0; background: white; color: #475569; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1';" onmouseout="this.style.background='white'; this.style.borderColor='#e2e8f0';" title="Download PDF">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M21 15V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V15M17 10L12 15M12 15L7 10M12 15V3"/>
                 </svg>
               </button>
-              <button onclick="deleteForm('<?php echo $form[
-                  "_id"
-              ]; ?>')" style="padding: 0.5rem; border-radius: 0.5rem; border: 1px solid #fecaca; background: white; color: #dc2626; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.background='#fef2f2'; this.style.borderColor='#fca5a5';" onmouseout="this.style.background='white'; this.style.borderColor='#fecaca';" title="Delete Form">
+              <button onclick="deleteForm(<?php echo HtmlHelper::jsArgument($form["_id"] ?? ""); ?>)" style="padding: 0.5rem; border-radius: 0.5rem; border: 1px solid #fecaca; background: white; color: #dc2626; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center;" onmouseover="this.style.background='#fef2f2'; this.style.borderColor='#fca5a5';" onmouseout="this.style.background='white'; this.style.borderColor='#fecaca';" title="Delete Form">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M3 6H5H21M8 6V4C8 3.44772 8.44772 3 9 3H15C15.5523 3 16 3.44772 16 4V6M19 6V20C19 21.1046 18.1046 22 17 22H7C5.89543 22 5 21.1046 5 20V6H19Z"/>
                   <path d="M10 11V17M14 11V17"/>
@@ -582,9 +575,7 @@ $value
           <div class="status-buttons" style="display: flex; gap: 0.25rem; flex-wrap: wrap;">
             <?php foreach ($statusConfig as $value => $status): ?>
               <button
-                onclick="updateFormStatus('<?php echo $form[
-                    "_id"
-                ]; ?>', '<?php echo $value; ?>')"
+                onclick="updateFormStatus(<?php echo HtmlHelper::jsArgument($form["_id"] ?? ""); ?>, <?php echo HtmlHelper::jsArgument($value); ?>)"
                 style="
                   background: <?php echo $currentStatus === $value
                       ? $status["bg"]
@@ -662,26 +653,20 @@ $value
 
         <!-- Actions -->
         <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
-          <button onclick="viewForm('<?php echo $form[
-              "_id"
-          ]; ?>')" style="padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid #e2e8f0; background: white; color: #475569; cursor: pointer; transition: all 0.2s; font-size: 0.875rem; font-weight: 500; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1';" onmouseout="this.style.background='white'; this.style.borderColor='#e2e8f0';">
+          <button onclick="viewForm(<?php echo HtmlHelper::jsArgument($form["_id"] ?? ""); ?>)" style="padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid #e2e8f0; background: white; color: #475569; cursor: pointer; transition: all 0.2s; font-size: 0.875rem; font-weight: 500; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1';" onmouseout="this.style.background='white'; this.style.borderColor='#e2e8f0';">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M1 12C1 12 5 4 12 4C19 4 23 12 23 12C23 12 19 20 12 20C5 20 1 12 1 12Z"/>
               <circle cx="12" cy="12" r="3"/>
             </svg>
             View
           </button>
-          <button onclick="downloadForm('<?php echo $form[
-              "_id"
-          ]; ?>')" style="padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid #e2e8f0; background: white; color: #475569; cursor: pointer; transition: all 0.2s; font-size: 0.875rem; font-weight: 500; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1';" onmouseout="this.style.background='white'; this.style.borderColor='#e2e8f0';">
+          <button onclick="downloadForm(<?php echo HtmlHelper::jsArgument($form["_id"] ?? ""); ?>)" style="padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid #e2e8f0; background: white; color: #475569; cursor: pointer; transition: all 0.2s; font-size: 0.875rem; font-weight: 500; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1';" onmouseout="this.style.background='white'; this.style.borderColor='#e2e8f0';">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M21 15V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V15M17 10L12 15M12 15L7 10M12 15V3"/>
             </svg>
             PDF
           </button>
-          <button onclick="deleteForm('<?php echo $form[
-              "_id"
-          ]; ?>')" style="padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid #fecaca; background: white; color: #dc2626; cursor: pointer; transition: all 0.2s; font-size: 0.875rem; font-weight: 500; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='#fef2f2'; this.style.borderColor='#fca5a5';" onmouseout="this.style.background='white'; this.style.borderColor='#fecaca';">
+          <button onclick="deleteForm(<?php echo HtmlHelper::jsArgument($form["_id"] ?? ""); ?>)" style="padding: 0.5rem 1rem; border-radius: 0.5rem; border: 1px solid #fecaca; background: white; color: #dc2626; cursor: pointer; transition: all 0.2s; font-size: 0.875rem; font-weight: 500; display: flex; align-items: center; gap: 0.5rem;" onmouseover="this.style.background='#fef2f2'; this.style.borderColor='#fca5a5';" onmouseout="this.style.background='white'; this.style.borderColor='#fecaca';">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M3 6H5H21M8 6V4C8 3.44772 8.44772 3 9 3H15C15.5523 3 16 3.44772 16 4V6M19 6V20C19 21.1046 18.1046 22 17 22H7C5.89543 22 5 21.1046 5 20V6H19Z"/>
               <path d="M10 11V17M14 11V17"/>
@@ -930,7 +915,7 @@ $value
             <input type="number" id="normalTaxDue" style="text-align: right; padding: 0.25rem; border: 1px solid #ccc; font-size: 0.875rem;" readonly>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 100px; gap: 1rem; margin-bottom: 0.5rem;">
-            <div style="font-size: 0.875rem;">42. Minimum Corporate Income Tax Due (1% of Gross Sales)</div>
+            <div style="font-size: 0.875rem;">42. Minimum Corporate Income Tax Due (2% of Gross Sales)</div>
             <input type="number" id="mcitDue" style="text-align: right; padding: 0.25rem; border: 1px solid #ccc; font-size: 0.875rem;" readonly>
           </div>
           <div style="display: grid; grid-template-columns: 1fr 100px; gap: 1rem; border-top: 2px solid #000; padding-top: 0.5rem;">
@@ -1329,22 +1314,13 @@ async function generateRAMSAY307() {
         console.log('Using container data:', container);
       }
     } catch (shipmentError) {
-      console.log('Could not fetch shipment data, using sample data:', shipmentError);
+      console.log('Could not fetch shipment data:', shipmentError);
     }
 
-    // Use sample data if no shipment data available
     if (!container) {
-      const valueOfGoods = parseFloat(prompt('Enter value of goods (PHP):', '50000')) || 50000;
-      container = {
-        container_number: '',
-        arrival_date: new Date().toISOString().split('T')[0],
-        value_of_goods: valueOfGoods,
-        shipping_cost: valueOfGoods * 0.05,
-        insurance_amount: valueOfGoods * 0.01,
-        origin_country: 'China',
-        description: 'Imported Goods'
-      };
-      console.log('Using sample container data:', container);
+      Toast.clearAll();
+      Toast.warning('No recorded shipment/container data is available. Record the shipment and assessed duty information before generating RAMSAY 307.');
+      return;
     }
 
     const formData = new FormData();
@@ -1655,7 +1631,7 @@ function openFormModal(formId) {
   modalStatus.innerHTML = '';
 
   // Fetch form data
-  fetch(`./api/bir-forms.php?action=view_form&form_id=${formId}`)
+  fetch(`./api/bir-forms.php?action=view_form&form_id=${encodeURIComponent(formId)}`)
     .then(response => {
       console.log('Response status:', response.status);
       console.log('Response headers:', response.headers.get('content-type'));
@@ -1681,7 +1657,7 @@ function openFormModal(formId) {
             </svg>
             <div>
               <div style="font-weight: 600; color: #0f172a; margin-bottom: 0.25rem;">Error Loading Form</div>
-              <div style="color: #64748b; font-size: 0.875rem;">${result.message || 'Unable to load form details'}</div>
+              <div style="color: #64748b; font-size: 0.875rem;">${escapeHtml(result.message || 'Unable to load form details')}</div>
             </div>
           </div>
         `;
@@ -1699,7 +1675,7 @@ function openFormModal(formId) {
           </svg>
           <div>
             <div style="font-weight: 600; color: #0f172a; margin-bottom: 0.25rem;">Network Error</div>
-            <div style="color: #64748b; font-size: 0.875rem;">Failed to connect to server: ${error.message}</div>
+            <div style="color: #64748b; font-size: 0.875rem;">Failed to connect to server: ${escapeHtml(error.message)}</div>
             <div style="color: #94a3b8; font-size: 0.75rem; margin-top: 0.5rem;">Please check the console for more details</div>
           </div>
         </div>
@@ -1774,24 +1750,7 @@ function renderFormInModal(formData) {
 function generateFormContent(formData) {
   let html = '';
 
-  // Generate container number if it's N/A
-  let containerNumber = formData.container_number;
-  if (!containerNumber || containerNumber === 'N/A' || containerNumber === '') {
-    // Get form ID for consistent generation
-    let formId = '';
-    if (formData._id) {
-      if (typeof formData._id === 'string') {
-        formId = formData._id;
-      } else if (formData._id.$oid) {
-        formId = formData._id.$oid;
-      } else if (formData.id) {
-        formId = formData.id;
-      } else if (formData._id.toString) {
-        formId = formData._id.toString();
-      }
-    }
-    containerNumber = generateContainerNumber(formId);
-  }
+  let containerNumber = formData.container_number || 'Not recorded';
 
   // Main container with grid layout
   html += `
@@ -1803,19 +1762,19 @@ function generateFormContent(formData) {
           <div style="display: flex; flex-direction: column; gap: 0.875rem;">
             <div>
               <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em;">Form Type</div>
-              <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${formData['form type'] || 'N/A'}</div>
+              <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${escapeHtml(formData['form type'] || 'N/A')}</div>
             </div>
             <div>
               <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em;">Container Number</div>
-              <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${containerNumber}</div>
+              <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${escapeHtml(containerNumber)}</div>
             </div>
             <div>
               <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em;">Arrival Date</div>
-              <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${formData['arrival date'] || 'N/A'}</div>
+              <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${escapeHtml(formData['arrival date'] || 'N/A')}</div>
             </div>
             <div>
               <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em;">Created</div>
-              <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${formData['created'] || 'N/A'}</div>
+              <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${escapeHtml(formData['created'] || 'N/A')}</div>
             </div>
           </div>
         </div>
@@ -1969,19 +1928,19 @@ function createTextPDF(formData, title, subtitle, formId) {
   // Basic Information
   pdfLines.push('BASIC INFORMATION');
   pdfLines.push('-'.repeat(30));
-  pdfLines.push(`Form Type: ${formData['form type'] || 'N/A'}`);
-  pdfLines.push(`Container Number: ${formData['container number'] || 'N/A'}`);
-  pdfLines.push(`Arrival Date: ${formData['arrival date'] || 'N/A'}`);
-  pdfLines.push(`Created: ${formData['created'] || 'N/A'}`);
+  pdfLines.push(`Form Type: ${escapeHtml(formData['form type'] || 'N/A')}`);
+  pdfLines.push(`Container Number: ${escapeHtml(formData['container number'] || 'N/A')}`);
+  pdfLines.push(`Arrival Date: ${escapeHtml(formData['arrival date'] || 'N/A')}`);
+  pdfLines.push(`Created: ${escapeHtml(formData['created'] || 'N/A')}`);
   pdfLines.push('');
 
   // Financial Information
   pdfLines.push('FINANCIAL INFORMATION');
   pdfLines.push('-'.repeat(30));
-  pdfLines.push(`Value of Goods: ${formData['value of goods'] || 'N/A'}`);
-  pdfLines.push(`Customs Duty: ${formData['customs duty'] || 'N/A'}`);
-  pdfLines.push(`Import VAT: ${formData['import vat'] || 'N/A'}`);
-  pdfLines.push(`Other Taxes: ${formData['other taxes'] || 'N/A'}`);
+  pdfLines.push(`Value of Goods: ${escapeHtml(formData['value of goods'] || 'N/A')}`);
+  pdfLines.push(`Customs Duty: ${escapeHtml(formData['customs duty'] || 'N/A')}`);
+  pdfLines.push(`Import VAT: ${escapeHtml(formData['import vat'] || 'N/A')}`);
+  pdfLines.push(`Other Taxes: ${escapeHtml(formData['other taxes'] || 'N/A')}`);
   pdfLines.push('');
 
   // Total
@@ -2028,7 +1987,7 @@ function downloadForm(formId) {
   Toast.loading('Generating text file...');
 
   // Fetch form data to create text file
-  fetch(`./api/bir-forms.php?action=view_form&form_id=${formId}`)
+  fetch(`./api/bir-forms.php?action=view_form&form_id=${encodeURIComponent(formId)}`)
     .then(response => {
       const contentType = response.headers.get('content-type');
       if (!contentType || !contentType.includes('application/json')) {
@@ -2090,18 +2049,18 @@ function createTextFile(formData, title, subtitle, formId) {
 
   lines.push('BASIC INFORMATION');
   lines.push('-'.repeat(40));
-  lines.push(`Form Type: ${formData['form type'] || 'N/A'}`);
-  lines.push(`Container Number: ${formData['container number'] || 'N/A'}`);
-  lines.push(`Arrival Date: ${formData['arrival date'] || 'N/A'}`);
-  lines.push(`Created: ${formData['created'] || 'N/A'}`);
+  lines.push(`Form Type: ${escapeHtml(formData['form type'] || 'N/A')}`);
+  lines.push(`Container Number: ${escapeHtml(formData['container number'] || 'N/A')}`);
+  lines.push(`Arrival Date: ${escapeHtml(formData['arrival date'] || 'N/A')}`);
+  lines.push(`Created: ${escapeHtml(formData['created'] || 'N/A')}`);
   lines.push('');
 
   lines.push('FINANCIAL INFORMATION');
   lines.push('-'.repeat(40));
-  lines.push(`Value of Goods: ${formData['value of goods'] || 'N/A'}`);
-  lines.push(`Customs Duty: ${formData['customs duty'] || 'N/A'}`);
-  lines.push(`Import VAT: ${formData['import vat'] || 'N/A'}`);
-  lines.push(`Other Taxes: ${formData['other taxes'] || 'N/A'}`);
+  lines.push(`Value of Goods: ${escapeHtml(formData['value of goods'] || 'N/A')}`);
+  lines.push(`Customs Duty: ${escapeHtml(formData['customs duty'] || 'N/A')}`);
+  lines.push(`Import VAT: ${escapeHtml(formData['import vat'] || 'N/A')}`);
+  lines.push(`Other Taxes: ${escapeHtml(formData['other taxes'] || 'N/A')}`);
   lines.push('');
 
   lines.push('='.repeat(80));
@@ -2419,11 +2378,8 @@ function extractFormDataFromModal() {
     });
   }
 
-  // Generate randomized container number if still N/A
   if (!formData['container number'] || formData['container number'] === 'N/A') {
-    const modal = document.getElementById('formModal');
-    const formId = modal.getAttribute('data-form-id') || '';
-    formData['container number'] = generateContainerNumber(formId);
+    formData['container number'] = 'Not recorded';
   }
 
   // Extract total
@@ -2441,31 +2397,6 @@ function extractFormDataFromModal() {
   return formData;
 }
 
-function generateContainerNumber(formId) {
-  // Use form ID to generate consistent but realistic container numbers
-  const seed = formId.slice(-8) || Date.now().toString();
-  const hash = hashCode(seed);
-
-  // Container prefix options
-  const prefixes = ['MSC', 'CMA', 'HAP', 'OOC', 'TSL', 'EVL', 'MSK', 'ONE'];
-  const prefix = prefixes[Math.abs(hash) % prefixes.length];
-
-  // Generate 6-digit number from hash
-  const number = Math.abs(hash) % 900000 + 100000;
-
-  return `${prefix}U${number}`;
-}
-
-function hashCode(str) {
-  let hash = 0;
-  for (let i = 0; i < str.length; i++) {
-    const char = str.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash = hash & hash; // Convert to 32-bit integer
-  }
-  return hash;
-}
-
 function generatePrintContent(formData, title, subtitle) {
   let html = '';
 
@@ -2473,8 +2404,8 @@ function generatePrintContent(formData, title, subtitle) {
     <div class="print-content">
       <!-- Print Header -->
       <div class="print-header">
-        <h1>${title}</h1>
-        <div class="subtitle">${subtitle}</div>
+        <h1>${escapeHtml(title)}</h1>
+        <div class="subtitle">${escapeHtml(subtitle)}</div>
         <div class="subtitle">Printed on: ${new Date().toLocaleDateString()}</div>
       </div>
 
@@ -2485,19 +2416,19 @@ function generatePrintContent(formData, title, subtitle) {
           <h3>Basic Information</h3>
           <div class="print-field">
             <label>Form Type</label>
-            <div class="value">${formData['form type'] || 'N/A'}</div>
+            <div class="value">${escapeHtml(formData['form type'] || 'N/A')}</div>
           </div>
           <div class="print-field">
             <label>Container Number</label>
-            <div class="value">${formData['container number'] || 'N/A'}</div>
+            <div class="value">${escapeHtml(formData['container number'] || 'N/A')}</div>
           </div>
           <div class="print-field">
             <label>Arrival Date</label>
-            <div class="value">${formData['arrival date'] || 'N/A'}</div>
+            <div class="value">${escapeHtml(formData['arrival date'] || 'N/A')}</div>
           </div>
           <div class="print-field">
             <label>Created</label>
-            <div class="value">${formData['created'] || 'N/A'}</div>
+            <div class="value">${escapeHtml(formData['created'] || 'N/A')}</div>
           </div>
         </div>
 
@@ -2506,19 +2437,19 @@ function generatePrintContent(formData, title, subtitle) {
           <h3>Financial Information</h3>
           <div class="print-field">
             <label>Value of Goods</label>
-            <div class="value">${formData['value of goods'] || 'N/A'}</div>
+            <div class="value">${escapeHtml(formData['value of goods'] || 'N/A')}</div>
           </div>
           <div class="print-field">
             <label>Customs Duty</label>
-            <div class="value">${formData['customs duty'] || 'N/A'}</div>
+            <div class="value">${escapeHtml(formData['customs duty'] || 'N/A')}</div>
           </div>
           <div class="print-field">
             <label>Import VAT</label>
-            <div class="value">${formData['import vat'] || 'N/A'}</div>
+            <div class="value">${escapeHtml(formData['import vat'] || 'N/A')}</div>
           </div>
           <div class="print-field">
             <label>Other Taxes</label>
-            <div class="value">${formData['other taxes'] || 'N/A'}</div>
+            <div class="value">${escapeHtml(formData['other taxes'] || 'N/A')}</div>
           </div>
         </div>
       </div>
@@ -2526,7 +2457,7 @@ function generatePrintContent(formData, title, subtitle) {
       <!-- Total Section -->
       <div class="print-total">
         <div class="label">Total Duties and Taxes</div>
-        <div class="amount">${formData['total_duties'] || 'N/A'}</div>
+        <div class="amount">${escapeHtml(formData['total_duties'] || 'N/A')}</div>
         <div class="subtitle">Duties and Taxes Only</div>
       </div>
 
@@ -2614,19 +2545,19 @@ function createTextPDF(formData, title, subtitle, formId) {
   // Basic Information
   pdfLines.push('BASIC INFORMATION');
   pdfLines.push('-'.repeat(30));
-  pdfLines.push(`Form Type: ${formData['form type'] || 'N/A'}`);
-  pdfLines.push(`Container Number: ${formData['container number'] || 'N/A'}`);
-  pdfLines.push(`Arrival Date: ${formData['arrival date'] || 'N/A'}`);
-  pdfLines.push(`Created: ${formData['created'] || 'N/A'}`);
+  pdfLines.push(`Form Type: ${escapeHtml(formData['form type'] || 'N/A')}`);
+  pdfLines.push(`Container Number: ${escapeHtml(formData['container number'] || 'N/A')}`);
+  pdfLines.push(`Arrival Date: ${escapeHtml(formData['arrival date'] || 'N/A')}`);
+  pdfLines.push(`Created: ${escapeHtml(formData['created'] || 'N/A')}`);
   pdfLines.push('');
 
   // Financial Information
   pdfLines.push('FINANCIAL INFORMATION');
   pdfLines.push('-'.repeat(30));
-  pdfLines.push(`Value of Goods: ${formData['value of goods'] || 'N/A'}`);
-  pdfLines.push(`Customs Duty: ${formData['customs duty'] || 'N/A'}`);
-  pdfLines.push(`Import VAT: ${formData['import vat'] || 'N/A'}`);
-  pdfLines.push(`Other Taxes: ${formData['other taxes'] || 'N/A'}`);
+  pdfLines.push(`Value of Goods: ${escapeHtml(formData['value of goods'] || 'N/A')}`);
+  pdfLines.push(`Customs Duty: ${escapeHtml(formData['customs duty'] || 'N/A')}`);
+  pdfLines.push(`Import VAT: ${escapeHtml(formData['import vat'] || 'N/A')}`);
+  pdfLines.push(`Other Taxes: ${escapeHtml(formData['other taxes'] || 'N/A')}`);
   pdfLines.push('');
 
   // Total
@@ -2688,17 +2619,13 @@ function generateITR() {
         renderITRInModal(result.data);
         Toast.success('ITR Form loaded successfully');
       } else {
-        // Still show the modal with default data
-        renderITRInModal(null);
-        Toast.warning('Using sample data - actual financial data not available');
+        Toast.error(result.message || 'Actual financial data is not available; no ITR values were populated.');
       }
     })
     .catch(error => {
       console.error('Error fetching financial data:', error);
       Toast.clearAll();
-      // Still show the modal with default data on error
-      renderITRInModal(null);
-      Toast.warning('Using sample data - could not fetch financial data');
+      Toast.error('Could not fetch actual financial data; no ITR values were populated.');
     });
 }
 
@@ -2718,22 +2645,22 @@ function populateITRForm(data) {
   // Populate taxpayer information
   if (data && data.company_info) {
     const ci = data.company_info;
-    document.getElementById('tin').value = ci.tin || '000-000-000-000';
-    document.getElementById('rdoCode').value = ci.rdo_code || '128';
-    document.getElementById('registeredName').value = ci.name || 'SAMPLE CORPORATION';
-    document.getElementById('registeredAddress').value = ci.address || '123 Sample Street, Makati City, Philippines';
-    document.getElementById('zipCode').value = ci.zip_code || '1200';
-    document.getElementById('telephone').value = ci.telephone || '(02) 8888-8888';
-    document.getElementById('email').value = ci.email || 'sample@corporation.com';
+    document.getElementById('tin').value = ci.tin || '';
+    document.getElementById('rdoCode').value = ci.rdo_code || '';
+    document.getElementById('registeredName').value = ci.name || '';
+    document.getElementById('registeredAddress').value = ci.address || '';
+    document.getElementById('zipCode').value = ci.zip_code || '';
+    document.getElementById('telephone').value = ci.telephone || '';
+    document.getElementById('email').value = ci.email || '';
   } else {
     // Default taxpayer info
-    document.getElementById('tin').value = '000-000-000-000';
-    document.getElementById('rdoCode').value = '128';
-    document.getElementById('registeredName').value = 'SAMPLE CORPORATION';
-    document.getElementById('registeredAddress').value = '123 Sample Street, Makati City, Philippines';
-    document.getElementById('zipCode').value = '1200';
-    document.getElementById('telephone').value = '(02) 8888-8888';
-    document.getElementById('email').value = 'sample@corporation.com';
+    document.getElementById('tin').value = '';
+    document.getElementById('rdoCode').value = '';
+    document.getElementById('registeredName').value = '';
+    document.getElementById('registeredAddress').value = '';
+    document.getElementById('zipCode').value = '';
+    document.getElementById('telephone').value = '';
+    document.getElementById('email').value = '';
   }
 
   // Update tax year display
@@ -2751,20 +2678,19 @@ function populateITRForm(data) {
     document.getElementById('dividendIncome').value = fs.dividend_income || 0;
     document.getElementById('taxCredits').value = fs.tax_withheld || fs.tax_credits || 0;
   } else {
-    // Fallback sample data
-    document.getElementById('grossSales').value = 5000000;
-    document.getElementById('costOfGoods').value = 3000000;
-    document.getElementById('businessExpenses').value = 800000;
-    document.getElementById('interestIncome').value = 50000;
-    document.getElementById('dividendIncome').value = 30000;
-    document.getElementById('taxCredits').value = 100000;
+    document.getElementById('grossSales').value = 0;
+    document.getElementById('costOfGoods').value = 0;
+    document.getElementById('businessExpenses').value = 0;
+    document.getElementById('interestIncome').value = 0;
+    document.getElementById('dividendIncome').value = 0;
+    document.getElementById('taxCredits').value = 0;
   }
 }
 
 function generateITRContent(data) {
   const taxYear = new Date().getFullYear();
   const currentCorporateRate = 0.25; // 25% under CREATE Law
-  const mcitRate = 0.01; // 1% MCIT
+  const mcitRate = 0.02; // Current MCIT rate
 
   // Calculate taxable income
   const grossIncome = parseFloat(data.gross_income || 0);
@@ -2792,15 +2718,15 @@ function generateITRContent(data) {
         <div style="display: flex; flex-direction: column; gap: 1rem;">
           <div>
             <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em;">Company Name</div>
-            <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${data.company_name || 'Sample Corporation'}</div>
+            <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${escapeHtml(data.company_name || 'Not recorded')}</div>
           </div>
           <div>
             <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em;">TIN</div>
-            <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${data.tin || '000-000-000-000'}</div>
+            <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${escapeHtml(data.tin || 'Not recorded')}</div>
           </div>
           <div>
             <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em;">RDO Code</div>
-            <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${data.rdo_code || '001'}</div>
+            <div style="font-weight: 500; color: #0f172a; font-size: 0.875rem;">${escapeHtml(data.rdo_code || '001')}</div>
           </div>
           <div>
             <div style="font-size: 0.75rem; color: #64748b; margin-bottom: 0.25rem; text-transform: uppercase; letter-spacing: 0.05em;">Tax Year</div>
@@ -2910,8 +2836,8 @@ function calculateITR() {
   // 41. Normal Income Tax Due = 25% of Item 40
   const normalTaxDue = netTaxableIncome * 0.25;
 
-  // 42. MCIT = 1% of Gross Sales/Receipts (Item 17A)
-  const mcitDue = grossSales * 0.01;
+  // 42. MCIT = 2% of Gross Sales/Receipts (Item 17A)
+  const mcitDue = grossSales * 0.02;
 
   // 43. Tax Due = higher of Item 41 or 42
   const taxDue = Math.max(normalTaxDue, mcitDue);
@@ -3019,7 +2945,7 @@ function createITRTextFile(data) {
   lines.push('-'.repeat(40));
   lines.push(`40 Net Taxable Income: ₱${data.netTaxableIncome.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
   lines.push(`41 Normal Income Tax Due (25%): ₱${data.normalTaxDue.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
-  lines.push(`42 Minimum Corporate Income Tax Due (1%): ₱${data.mcitDue.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
+  lines.push(`42 Minimum Corporate Income Tax Due (2%): ₱${data.mcitDue.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
   lines.push(`43 Tax Due (Higher of 41 or 42): ₱${data.taxDue.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`);
   lines.push('');
 

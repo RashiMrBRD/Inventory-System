@@ -15,15 +15,17 @@ RewriteCond %{REQUEST_URI} ^/favicon\.ico$
 RewriteRule ^favicon\.ico$ /assets/logo/favicon.svg [L]
 
 # Protect sensitive directories
-# Block direct access to source code, config, scripts, and legacy files
-RedirectMatch 403 ^/inventory_demo/(src|config|vendor|var|legacy|scripts)/.*$
-
-# Allow documentation and features to be accessible for reference
-# But in production, consider restricting these as well
+# Block direct access to source code, config, scripts, tests, and legacy files.
+# In per-directory context the rule pattern is matched against the path relative
+# to this .htaccess directory, so this works for any deployment prefix
+# (/, /inventory/, or any other subdirectory). It must run before the public/ catch-all.
+RewriteRule ^(\.git|src|config|vendor|var|legacy|scripts|tests|database|container|tauri-wrapper)(/|$) - [F,L]
 
 # Redirect all requests to public directory
+# Note: the in-app documentation viewer uses the /docs application route (front
+# controller); direct access to physical documentation or experiment files is not
+# carved out here on purpose, so development leftovers such as debug scripts can
+# never become reachable in manual deployments.
 RewriteCond %{REQUEST_URI} !^/public/
 RewriteCond %{REQUEST_URI} !^/api/
-RewriteCond %{REQUEST_URI} !^/docs/
-RewriteCond %{REQUEST_URI} !^/features/
 RewriteRule ^(.*)$ public/$1 [L]

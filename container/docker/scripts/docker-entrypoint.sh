@@ -6,6 +6,31 @@ set -e
 
 echo "Starting Inventory Management System..."
 
+# Generate deployment-specific Apache settings. Proxy entries are restricted to
+# IP/CIDR characters so environment values cannot inject Apache directives.
+echo "Configuring Apache deployment settings..."
+app_domain="${APP_DOMAIN:-localhost}"
+if printf '%s' "$app_domain" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]$|^[A-Za-z0-9]$'; then
+    printf 'ServerName %s\n' "$app_domain" > /etc/apache2/conf-available/servername.conf
+else
+    echo "Invalid APP_DOMAIN '$app_domain'; falling back to localhost"
+    printf 'ServerName localhost\n' > /etc/apache2/conf-available/servername.conf
+fi
+a2enconf servername >/dev/null 2>&1 || true
+
+{
+    printf 'RemoteIPHeader X-Forwarded-For\n'
+    printf '%s' "${TRUSTED_PROXIES:-}" | tr ', ' '\n\n' | while IFS= read -r proxy; do
+        [ -z "$proxy" ] && continue
+        if printf '%s' "$proxy" | grep -Eq '^[0-9A-Fa-f:./]+$'; then
+            printf 'RemoteIPTrustedProxy %s\n' "$proxy"
+        else
+            echo "Ignoring invalid TRUSTED_PROXIES entry: $proxy" >&2
+        fi
+    done
+} > /etc/apache2/conf-available/remoteip.conf
+a2enconf remoteip >/dev/null 2>&1 || true
+
 # Fix permissions for mounted volumes
 echo "Setting up directory permissions..."
 chown -R www-data:www-data /var/www/html/var/logs /var/www/html/var/sessions /var/www/html/var/cache 2>/dev/null || true

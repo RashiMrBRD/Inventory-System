@@ -12,6 +12,8 @@
  * @version 1.0.0
  */
 
+require_once __DIR__ . '/../../../vendor/autoload.php';
+
 /**
  * Inject experimental warning assets and modal
  * 
@@ -84,7 +86,10 @@ function renderExperimentalWarning($pageName, $options = []) {
             function asset_proxy_url(string $rel): string {
                 $configPath = __DIR__ . '/../../../config/app.php';
                 $cfg = file_exists($configPath) ? require $configPath : [];
-                $key = $cfg['assets']['signing_key'] ?? (getenv('ASSET_SIGNING_KEY') ?: 'change-me-dev-key');
+                $key = \App\Helper\AssetSigningKey::resolve(
+                    $cfg['assets']['signing_key'] ?? null,
+                    getenv('ASSET_SIGNING_KEY') ?: null
+                );
                 $exp = time() + 3600;
                 try { $nonce = bin2hex(random_bytes(12)); } catch (\Throwable $e) { $nonce = bin2hex((string)mt_rand()); }
                 $b64 = rtrim(strtr(base64_encode($rel), '+/', '-_'), '=');

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Export Financial Report API Endpoint
  * Exports financial reports to XLSX format
@@ -6,19 +7,19 @@
  * Properly handles currency symbols and UTF-8 encoding
  */
 
-session_start();
+\App\Helper\SessionHelper::start();
 
 // Initialize timezone
-require_once __DIR__ . '/../init_timezone.php';
+require_once __DIR__ . '/../core/utils/init_timezone.php';
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
     exit;
 }
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\AccountingController;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;

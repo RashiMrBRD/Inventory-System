@@ -7,6 +7,10 @@ error_reporting(E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED & ~E_NOTICE & ~E_STRI
 ini_set('display_errors', '0');
 ini_set('display_startup_errors', '0');
 
+require_once __DIR__ . '/../../../vendor/autoload.php';
+
+use App\Helper\AssetSigningKey;
+
 header('Permissions-Policy: geolocation=(), microphone=(), camera=(self)');
 
 // Resolve base paths
@@ -33,18 +37,18 @@ if (!function_exists('strip_html_comments')) {
     }
 }
 
-// Load signing key from config or env
-$signingKey = null;
+// Load the explicitly configured signing key. Missing or weak keys fail closed.
 try {
-    $appConfig = @require __DIR__ . '/../../../config/app.php';
-    if (is_array($appConfig) && isset($appConfig['assets']['signing_key'])) {
-        $signingKey = (string)$appConfig['assets']['signing_key'];
-    }
+    $appConfig = require __DIR__ . '/../../../config/app.php';
+    $signingKey = AssetSigningKey::resolve(
+        $appConfig['assets']['signing_key'] ?? null,
+        getenv('ASSET_SIGNING_KEY') ?: null
+    );
 } catch (Throwable $e) {
-    // ignore
-}
-if (!$signingKey) {
-    $signingKey = getenv('ASSET_SIGNING_KEY') ?: 'change-me-dev-key';
+    http_response_code(500);
+    header('Content-Type: text/plain; charset=UTF-8');
+    echo 'Asset signing is not configured';
+    exit;
 }
 
 // Helpers

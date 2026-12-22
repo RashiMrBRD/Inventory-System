@@ -1,11 +1,11 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Projects API Endpoint
  * Handles CRUD operations for projects
  */
 
 header('Content-Type: application/json');
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\AuthController;
 use App\Model\Project;
@@ -16,6 +16,12 @@ $authController = new AuthController();
 if (!$authController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
+}
+
+if (\App\Helper\CsrfHelper::isUnsafeMethod((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) && !\App\Helper\CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
     exit;
 }
 
@@ -188,7 +194,7 @@ try {
                     
                     // Prepare project data
                     $projectData = [
-                        'project_id' => $input['project_id'] ?? 'PRJ-' . date('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT),
+                        'project_id' => $input['project_id'] ?? '',
                         'name' => trim($input['name']),
                         'client' => trim($input['client']),
                         'status' => $input['status'] ?? 'active',

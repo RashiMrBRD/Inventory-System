@@ -26,12 +26,12 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg \
     gd \
     exif
 
-# Install MongoDB PHP extension (latest version)
-RUN pecl install mongodb \
+# Install a pinned MongoDB PHP extension compatible with mongodb/mongodb 2.x
+RUN pecl install mongodb-2.5.10 \
     && docker-php-ext-enable mongodb
 
 # Install Composer
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer
 
 # Set working directory
 WORKDIR /var/www/html
@@ -41,10 +41,10 @@ COPY composer.json composer.lock ./
 
 # Install PHP dependencies
 ENV COMPOSER_ALLOW_SUPERUSER=1
-RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress --prefer-dist
+RUN composer install --no-dev --no-scripts --optimize-autoloader --no-interaction --no-progress --prefer-dist
 
 # Stage 2: Production - Final lightweight image
-FROM php:8.5-apache
+FROM php:8.5-apache AS production
 
 # Install runtime dependencies only
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -54,18 +54,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libfreetype6 \
     libssl3t64 \
     libcurl4t64 \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy PHP extensions from builder
 COPY --from=builder /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
 COPY --from=builder /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
 
-# Enable Apache modules and set ServerName/RemoteIP
-RUN a2enmod rewrite headers expires deflate remoteip \
-    && printf "RemoteIPHeader X-Forwarded-For\nRemoteIPTrustedProxy 172.24.0.0/16\nRemoteIPTrustedProxy 192.168.123.0/24\nRemoteIPTrustedProxy 192.168.100.0/24\n" > /etc/apache2/conf-available/remoteip.conf \
-    && a2enconf remoteip \
-    && printf "ServerName demo.rashlink.eu.org\n" > /etc/apache2/conf-available/servername.conf \
-    && a2enconf servername
+# Enable Apache modules. Deployment-specific ServerName and trusted proxy
+# configuration is generated safely by the entrypoint from environment variables.
+RUN a2enmod rewrite headers expires deflate remoteip
 
 # Copy custom Apache configuration
 COPY container/docker/apache/000-default.conf /etc/apache2/sites-available/000-default.conf

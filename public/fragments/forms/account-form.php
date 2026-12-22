@@ -5,18 +5,20 @@
  * Inspired by Xero, QuickBooks, and LedgerSMB
  */
 
-session_start();
+require_once __DIR__ . '/../../../vendor/autoload.php';
+
+\App\Helper\SessionHelper::start();
 
 // Initialize timezone
-require_once __DIR__ . '/../../init_timezone.php';
+require_once __DIR__ . '/../../core/utils/init_timezone.php';
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     header('Location: login.php');
     exit;
 }
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
 use App\Controller\AccountingController;
 
 $accountingController = new AccountingController();
@@ -45,6 +47,12 @@ $allAccounts = $allAccountsResult['success'] ? $allAccountsResult['data'] : [];
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!\App\Helper\CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo 'Invalid CSRF token';
+        exit;
+    }
+
     $accountData = [
         'account_code' => $_POST['account_code'] ?? '',
         'account_name' => $_POST['account_name'] ?? '',
@@ -471,7 +479,7 @@ ob_start();
 
 <script>
 // All existing accounts for validation
-const existingAccounts = <?php echo json_encode($allAccounts); ?>;
+const existingAccounts = <?php echo json_encode($allAccounts, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
 // Subtype definitions
 const subtypes = {
@@ -863,8 +871,8 @@ function updateRightSidebar(type) {
         <div style="display: flex; flex-direction: column; gap: 0.5rem;">
           ${similarAccounts.map(acc => `
             <div style="padding: 0.5rem; background: var(--bg-secondary); border-radius: var(--radius-sm); font-size: 0.813rem;">
-              <div style="font-weight: 600; font-family: monospace;">${acc.account_code}</div>
-              <div style="color: var(--text-secondary);">${acc.account_name}</div>
+              <div style="font-weight: 600; font-family: monospace;">${escapeHtml(acc.account_code)}</div>
+              <div style="color: var(--text-secondary);">${escapeHtml(acc.account_name)}</div>
             </div>
           `).join('')}
         </div>

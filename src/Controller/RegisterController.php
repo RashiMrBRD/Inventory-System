@@ -2,8 +2,10 @@
 
 namespace App\Controller;
 
+use App\Helper\SessionHelper;
 use App\Model\User;
 use App\Model\Invite;
+use App\Security\PasswordPolicy;
 use App\Service\DatabaseService;
 use App\Service\SecurityEventService;
 use App\Service\SessionService;
@@ -34,9 +36,7 @@ class RegisterController
         $collectionName = $db->getCollectionName('users');
         $this->usersCollection = $db->getCollection($collectionName);
 
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        SessionHelper::start();
     }
 
     public function register(array $data): array
@@ -108,14 +108,15 @@ class RegisterController
                 ];
             }
 
-            if (strlen($password) < 6) {
+            $passwordPolicy = PasswordPolicy::validate($password);
+            if (!$passwordPolicy['valid']) {
                 $this->securityEventService->log('anonymous', 'Registration failed: weak password', 'security', $this->buildMeta([
                     'username' => $username,
                 ]));
 
                 return [
                     'success' => false,
-                    'message' => 'Password must be at least 6 characters'
+                    'message' => $passwordPolicy['message']
                 ];
             }
 
@@ -148,16 +149,24 @@ class RegisterController
             $teams = [];
             $userRole = 'user';
 
+            $allowRegistration = $this->appConfig['security']['allow_registration'] ?? false;
             $allowInvitations = $this->appConfig['security']['allow_invitations'] ?? false;
 
-            if ($allowInvitations) {
-                if ($inviteToken === '') {
-                    return [
-                        'success' => false,
-                        'message' => 'Invitation key is required'
-                    ];
-                }
+            if (!$allowRegistration && !$allowInvitations) {
+                return [
+                    'success' => false,
+                    'message' => 'Registration is disabled'
+                ];
+            }
 
+            if (!$allowRegistration && $allowInvitations && $inviteToken === '') {
+                return [
+                    'success' => false,
+                    'message' => 'Invitation key is required'
+                ];
+            }
+
+            if ($allowInvitations && $inviteToken !== '') {
                 // Validate invite token
                 $validation = $this->inviteModel->validate($inviteToken);
 
@@ -173,7 +182,6 @@ class RegisterController
                     }
                     $this->securityEventService->log('anonymous', 'Registration failed: invalid invite token', 'security', $this->buildMeta([
                         'email' => $email,
-                        'invite_token' => $inviteToken,
                     ]));
 
                     return [
@@ -213,6 +221,15 @@ class RegisterController
                 $inviteToken = '';
             }
 
+            $inviterTenantId = null;
+            if (is_array($inviteData)) {
+                $inviterTenantId = $inviteData['tenant_id'] ?? null;
+                if ((!is_scalar($inviterTenantId) || (string)$inviterTenantId === '') && !empty($inviteData['inviter_id'])) {
+                    $inviter = $this->userModel->findById((string)$inviteData['inviter_id']);
+                    $inviterTenantId = $inviter['tenant_id'] ?? ($inviter['_id'] ?? null);
+                }
+            }
+
             // Split full_name into firstname and lastname
             $nameParts = explode(' ', trim($fullName), 2);
             $firstname = $nameParts[0] ?? '';
@@ -228,6 +245,10 @@ class RegisterController
                 'access_level' => 'user',
                 'role' => $userRole
             ];
+
+            if (is_scalar($inviterTenantId) && (string)$inviterTenantId !== '') {
+                $userData['tenant_id'] = (string)$inviterTenantId;
+            }
 
             if (!empty($teams)) {
                 $userData['teams'] = $teams;
@@ -252,9 +273,20 @@ class RegisterController
                 ];
             }
 
-            // Use the invite token if provided
+            // Consume the invite atomically. If a concurrent registration exhausted
+            // the invite after validation, remove the just-created account rather
+            // than allowing extra tenant members beyond max_uses. A multi-document
+            // transaction would be stronger, but MongoDB transactions require a
+            // replica set and cannot be assumed by this self-hosted application.
             if ($inviteToken !== '' && $inviteData) {
-                $this->inviteModel->useInvite($inviteToken);
+                if (!$this->inviteModel->useInvite($inviteToken)) {
+                    $this->userModel->delete($id);
+
+                    return [
+                        'success' => false,
+                        'message' => 'Invalid invitation key'
+                    ];
+                }
             }
 
             $user = $this->userModel->findById($id);
@@ -268,6 +300,8 @@ class RegisterController
                     'message' => 'Account created but could not be loaded'
                 ];
             }
+
+            session_regenerate_id(true);
 
             $_SESSION['user_id'] = (string)$user['_id'];
             $_SESSION['username'] = (string)($user['username'] ?? $username);

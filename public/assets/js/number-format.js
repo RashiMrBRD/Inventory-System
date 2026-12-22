@@ -19,6 +19,12 @@
 (function(window) {
   'use strict';
 
+  const escapeHtml = window.escapeHtml || function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, function(character) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character];
+    });
+  };
+
   /**
    * Number Format Class
    */
@@ -57,13 +63,14 @@
       }).format(absAmount);
       
       const fullValue = `${symbol}${isNegative ? '-' : ''}${fullNumber}`;
+      const safeFullValue = escapeHtml(fullValue);
       
       // Determine if abbreviation is needed based on character count
       // Approximate: each char is ~8px wide at normal font size
       const estimatedWidth = fullValue.length * 8;
       
       if (estimatedWidth <= maxWidth) {
-        return fullValue; // No abbreviation needed
+        return safeFullValue; // No abbreviation needed
       }
       
       // Apply abbreviation
@@ -82,17 +89,18 @@
         abbreviated = (absAmount / 1e3).toFixed(2);
         suffix = 'K';
       } else {
-        return fullValue; // Too small to abbreviate
+        return safeFullValue; // Too small to abbreviate
       }
       
       const shortValue = `${symbol}${isNegative ? '-' : ''}${abbreviated}${suffix}`;
+      const safeShortValue = escapeHtml(shortValue);
       
       // Return clickable abbreviated value with tooltip
       return `<span class="abbreviated-number" 
-                    data-full="${fullValue}" 
+                    data-full="${safeFullValue}" 
                     title="Click to see full amount"
                     style="cursor: pointer; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 2px;">
-                ${shortValue}
+                ${safeShortValue}
               </span>`;
     }
 
@@ -112,7 +120,7 @@
      */
     handleAbbreviationClick(element) {
       const fullValue = element.getAttribute('data-full');
-      const currentValue = element.innerHTML.trim();
+      const currentValue = element.textContent.trim();
       const shortValue = element.getAttribute('data-short') || currentValue;
       const originalFontSize = element.getAttribute('data-original-fontsize');
       
@@ -127,7 +135,7 @@
         }
         
         // Show full value
-        element.innerHTML = fullValue;
+        element.textContent = fullValue;
         element.style.textDecoration = 'none';
         element.title = 'Click to abbreviate';
         
@@ -148,7 +156,7 @@
         }
       } else {
         // Toggle back to abbreviated
-        element.innerHTML = shortValue;
+        element.textContent = shortValue;
         element.style.textDecoration = 'underline';
         element.style.textDecorationStyle = 'dotted';
         element.title = 'Click to see full amount';

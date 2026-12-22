@@ -165,6 +165,30 @@ if ($activeId) {
     }
 }
 
+function sanitizeMarkdownUrl(string $encodedUrl, bool $forImage = false): string {
+    $url = trim(html_entity_decode($encodedUrl, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    if ($url === '' || preg_match('/[\x00-\x20\x7f]/', $url)) {
+        return '';
+    }
+
+    if (preg_match('/^([A-Za-z][A-Za-z0-9+.-]*):/', $url, $matches)) {
+        $scheme = strtolower($matches[1]);
+        $allowedSchemes = $forImage ? ['http', 'https'] : ['http', 'https', 'mailto'];
+        if (!in_array($scheme, $allowedSchemes, true)) {
+            return '';
+        }
+    } elseif (!str_starts_with($url, '#') && !str_starts_with($url, '/') && str_contains($url, ':')) {
+        // Reject malformed relative references containing a colon before the first slash.
+        $firstSlash = strpos($url, '/');
+        $firstColon = strpos($url, ':');
+        if ($firstSlash === false || $firstColon < $firstSlash) {
+            return '';
+        }
+    }
+
+    return htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
 function renderMarkdownBasic(string $md): string {
     // Enhanced markdown renderer with modern features
     $html = htmlspecialchars($md, ENT_QUOTES, 'UTF-8');
@@ -250,11 +274,25 @@ function renderMarkdownBasic(string $md): string {
     // Strikethrough ~~text~~
     $html = preg_replace('/~~(.+?)~~/', '<del>$1</del>', $html);
 
-    // Links [text](url)
-    $html = preg_replace('/\[([^\]]+)\]\(([^\)]+)\)/', '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>', $html);
+    // Images ![alt](url). Handle images before links because image syntax
+    // otherwise matches the link pattern with a leading exclamation mark.
+    $html = preg_replace_callback('/!\[([^\]]*)\]\(([^\)]+)\)/', function($m) {
+        $url = sanitizeMarkdownUrl($m[2], true);
+        if ($url === '') {
+            return $m[1];
+        }
+        return '<img src="' . $url . '" alt="' . $m[1] . '" loading="lazy">';
+    }, $html);
 
-    // Images ![alt](url)
-    $html = preg_replace('/!\[([^\]]*)\]\(([^\)]+)\)/', '<img src="$2" alt="$1" loading="lazy">', $html);
+    // Links [text](url). Markdown input is entity-encoded before rendering;
+    // validate schemes after decoding and then re-encode the URL attribute.
+    $html = preg_replace_callback('/\[([^\]]+)\]\(([^\)]+)\)/', function($m) {
+        $url = sanitizeMarkdownUrl($m[2]);
+        if ($url === '') {
+            return $m[1];
+        }
+        return '<a href="' . $url . '" target="_blank" rel="noopener noreferrer">' . $m[1] . '</a>';
+    }, $html);
 
     // Paragraphs (split on double newlines)
     $parts = preg_split("/\n\n+/", $html);

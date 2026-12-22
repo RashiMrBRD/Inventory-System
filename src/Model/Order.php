@@ -3,6 +3,8 @@
 namespace App\Model;
 
 use App\Service\DatabaseService;
+use App\Service\DocumentSequenceService;
+use App\Security\TenantScope;
 use App\Model\Invoice;
 use App\Model\Inventory;
 use MongoDB\Collection;
@@ -35,16 +37,12 @@ class Order
         $user = (new User())->findById($userId);
         $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
 
-        // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
 
         $options = array_merge([
             'sort' => ['date' => -1],
             'limit' => 500
         ], $options);
-        $cursor = $this->collection->find($filter, $options);
+        $cursor = $this->collection->find(TenantScope::scopedFilter($filter), $options);
         $out = [];
         foreach ($cursor as $doc) {
             $doc = (array)$doc;
@@ -66,7 +64,7 @@ class Order
     public function findById(string $id): ?array
     {
         try {
-            $doc = $this->collection->findOne(['_id' => new ObjectId($id)]);
+            $doc = $this->collection->findOne(TenantScope::scopedIdFilter($id));
             if (!$doc) return null;
             
             $doc = (array)$doc;
@@ -147,6 +145,8 @@ class Order
      */
     public function updatePayment(string $orderId, float $paymentAmount): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
             $order = $this->findById($orderId);
             if (!$order) {
@@ -182,75 +182,122 @@ class Order
     }
 
     /**
-     * Reduce inventory quantities based on order items
+     * Reduce inventory quantities based on order items.
+     *
+     * Stock is decremented atomically and records are retained at zero quantity
+     * for auditability. If any line cannot be fulfilled, earlier decrements are
+     * restored and a RuntimeException prevents the order from being created.
+     *
+     * @throws \RuntimeException
      */
     public function reduceInventoryFromOrder(array $order): void
     {
+        $inventoryModel = new Inventory();
+
+        if (!isset($order['items']) || !is_array($order['items']) || $order['items'] === []) {
+            return;
+        }
+
+        $adjustments = [];
+
         try {
-            $inventoryModel = new Inventory();
-            
-            if (!isset($order['items']) || empty($order['items'])) {
-                error_log("DEBUG: No items in order to reduce inventory");
-                return;
-            }
-            
-            error_log("DEBUG: Reducing inventory for " . count($order['items']) . " items");
-            
             foreach ($order['items'] as $item) {
-                $quantity = (float)($item['quantity'] ?? 0);
-                if ($quantity <= 0) {
-                    error_log("DEBUG: Skipping item with zero or negative quantity: " . json_encode($item));
+                if (!is_array($item)) {
                     continue;
                 }
-                
-                $inventoryItem = null;
-                
-                // Try to find inventory item by various identifiers
-                if (!empty($item['product_id'])) {
-                    error_log("DEBUG: Trying to find inventory by product_id: " . $item['product_id']);
-                    $inventoryItem = $inventoryModel->findById($item['product_id']);
+
+                $quantity = (float)($item['quantity'] ?? 0);
+                if ($quantity <= 0) {
+                    continue;
                 }
-                
-                if (!$inventoryItem && !empty($item['barcode'])) {
-                    error_log("DEBUG: Trying to find inventory by barcode: " . $item['barcode']);
-                    $inventoryItem = $inventoryModel->findByBarcode($item['barcode']);
+
+                $inventoryItem = $this->resolveInventoryItemForOrderLine($inventoryModel, $item);
+                if (!$inventoryItem || !isset($inventoryItem['_id'])) {
+                    throw new \RuntimeException('Order references an inventory item that does not exist in this tenant');
                 }
-                
-                if (!$inventoryItem && !empty($item['description'])) {
-                    error_log("DEBUG: Trying to find inventory by description: " . $item['description']);
-                    $allItems = $inventoryModel->getAll();
-                    foreach ($allItems as $invItem) {
-                        if (($invItem['name'] === $item['description'] || $invItem['barcode'] === $item['description']) && 
-                            isset($invItem['_id'])) {
-                            $inventoryItem = $invItem;
-                            break;
-                        }
-                    }
+
+                $inventoryId = (string)$inventoryItem['_id'];
+                if (!$inventoryModel->decrementQuantityIfAvailable($inventoryId, $quantity)) {
+                    throw new \RuntimeException('Insufficient inventory stock for an ordered item');
                 }
-                
-                if ($inventoryItem && isset($inventoryItem['_id'])) {
-                    $inventoryId = (string)$inventoryItem['_id'];
-                    $currentQuantity = (float)($inventoryItem['quantity'] ?? 0);
-                    $newQuantity = $currentQuantity - $quantity;
-                    
-                    error_log("DEBUG: Reducing inventory $inventoryId from $currentQuantity to $newQuantity (ordered: $quantity)");
-                    
-                    if ($newQuantity <= 0) {
-                        // Remove inventory item if quantity becomes zero or negative
-                        $inventoryModel->delete($inventoryId);
-                        error_log("DEBUG: Inventory item $inventoryId removed (quantity reached zero)");
-                    } else {
-                        // Update inventory quantity
-                        $inventoryModel->update($inventoryId, ['quantity' => $newQuantity]);
-                        error_log("DEBUG: Inventory item $inventoryId updated to quantity: $newQuantity");
-                    }
-                } else {
-                    error_log("DEBUG: No matching inventory item found for order item: " . json_encode($item));
+
+                $adjustments[] = [$inventoryId, $quantity];
+            }
+        } catch (\Throwable $e) {
+            $this->restoreInventoryAdjustments($inventoryModel, $adjustments);
+            if ($e instanceof \RuntimeException) {
+                throw $e;
+            }
+            throw new \RuntimeException('Unable to reserve inventory for the order', 0, $e);
+        }
+    }
+
+    /** Restore stock that was reserved before a failed order insert. */
+    public function restoreInventoryFromOrder(array $order): void
+    {
+        $inventoryModel = new Inventory();
+        $adjustments = [];
+
+        foreach (($order['items'] ?? []) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $quantity = (float)($item['quantity'] ?? 0);
+            if ($quantity <= 0) {
+                continue;
+            }
+            $inventoryItem = $this->resolveInventoryItemForOrderLine($inventoryModel, $item);
+            if ($inventoryItem && isset($inventoryItem['_id'])) {
+                $adjustments[] = [(string)$inventoryItem['_id'], $quantity];
+            }
+        }
+
+        $this->restoreInventoryAdjustments($inventoryModel, $adjustments);
+    }
+
+    /** @param array<string,mixed> $item */
+    private function resolveInventoryItemForOrderLine(Inventory $inventoryModel, array $item): ?array
+    {
+        if (!empty($item['product_id']) && is_scalar($item['product_id'])) {
+            $inventoryItem = $inventoryModel->findById((string)$item['product_id']);
+            if ($inventoryItem) {
+                return $inventoryItem;
+            }
+        }
+
+        if (!empty($item['barcode']) && is_scalar($item['barcode'])) {
+            $inventoryItem = $inventoryModel->findByBarcode((string)$item['barcode']);
+            if ($inventoryItem) {
+                return $inventoryItem;
+            }
+        }
+
+        if (!empty($item['description']) && is_scalar($item['description'])) {
+            $description = (string)$item['description'];
+            foreach ($inventoryModel->getAll() as $invItem) {
+                if (($invItem['name'] ?? null) === $description || ($invItem['barcode'] ?? null) === $description) {
+                    return $invItem;
                 }
             }
-        } catch (\Exception $e) {
-            error_log("ERROR: Failed to reduce inventory from order: " . $e->getMessage());
         }
+
+        return null;
+    }
+
+    /** @param list<array{0:string,1:float}> $adjustments */
+    private function restoreInventoryAdjustments(Inventory $inventoryModel, array $adjustments): void
+    {
+        foreach (array_reverse($adjustments) as [$inventoryId, $quantity]) {
+            if (!$inventoryModel->incrementQuantity($inventoryId, $quantity)) {
+                error_log('Failed to restore reserved inventory quantity for item ' . $inventoryId);
+            }
+        }
+    }
+
+    public function generateOrderNumber(): string
+    {
+        $prefix = 'ORD-' . date('Ymd') . '-';
+        return (new DocumentSequenceService())->nextFormatted($this->collection, 'order_number', $prefix, 4);
     }
 
     public function create(array $data): ?string
@@ -262,7 +309,10 @@ class Order
                 throw new \Exception("User not authenticated");
             }
 
-            $data['user_id'] = $userId;
+            $data = TenantScope::stampDocument($data);
+            if (!isset($data['order_number']) || trim((string)$data['order_number']) === '') {
+                $data['order_number'] = $this->generateOrderNumber();
+            }
             $data['created_at'] = new UTCDateTime();
             $data['updated_at'] = new UTCDateTime();
             if (!isset($data['date'])) {
@@ -271,18 +321,21 @@ class Order
                 $data['date'] = new UTCDateTime(strtotime($data['date']) * 1000);
             }
 
-            // Insert the order first
-            $result = $this->collection->insertOne($data);
-            $orderId = $result->getInsertedId()->__toString();
-
-            // Reduce inventory quantities for sales orders
-            if (($data['type'] ?? '') === 'Sales' || ($data['type'] ?? '') === 'sales') {
-                error_log("DEBUG: Sales order created, reducing inventory quantities");
-                $data['_id'] = $orderId; // Add ID for inventory reduction
+            $isSalesOrder = in_array(strtolower((string)($data['type'] ?? '')), ['sales'], true);
+            if ($isSalesOrder) {
                 $this->reduceInventoryFromOrder($data);
             }
 
-            return $orderId;
+            try {
+                $result = $this->collection->insertOne($data);
+            } catch (\Throwable $insertError) {
+                if ($isSalesOrder) {
+                    $this->restoreInventoryFromOrder($data);
+                }
+                throw $insertError;
+            }
+
+            return $result->getInsertedId()->__toString();
         } catch (\Exception $e) {
             error_log("Order create error: " . $e->getMessage());
             return null;
@@ -291,10 +344,13 @@ class Order
 
     public function update(string $id, array $data): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
+            unset($data['_id'], $data['user_id'], $data['tenant_id']);
             $data['updated_at'] = new UTCDateTime();
             $result = $this->collection->updateOne(
-                ['_id' => new ObjectId($id)],
+                TenantScope::scopedIdFilter($id),
                 ['$set' => $data]
             );
             return $result->getModifiedCount() > 0 || $result->getMatchedCount() > 0;
@@ -306,8 +362,10 @@ class Order
 
     public function delete(string $id): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
-            $result = $this->collection->deleteOne(['_id' => new ObjectId($id)]);
+            $result = $this->collection->deleteOne(TenantScope::scopedIdFilter($id));
             return $result->getDeletedCount() > 0;
         } catch (\Exception $e) {
             return false;
@@ -316,6 +374,8 @@ class Order
 
     public function updateStatus(string $id, string $status): bool
     {
+        TenantScope::assertCanWrite();
+
         return $this->update($id, ['status' => $status]);
     }
 
@@ -453,13 +513,8 @@ class Order
             error_log("DEBUG: Invoice created with ID: $invoiceId");
 
             if ($invoiceId) {
-                // Reduce inventory quantities for converted orders/quotations
-                if (($order['type'] ?? '') === 'Quotation' || ($order['type'] ?? '') === 'quotation') {
-                    error_log("DEBUG: Quotation converted to invoice, reducing inventory quantities");
-                    $this->reduceInventoryFromOrder($order);
-                }
-                
-                // Optionally update order status to indicate it's been invoiced
+                // Inventory is reserved exactly once when the sales order is created.
+                // Do not deduct it again during invoice conversion.
                 $this->updateStatus($orderId, 'invoiced');
                 error_log("DEBUG: Order status updated to 'invoiced'");
             }
@@ -486,15 +541,11 @@ class Order
             return ['total_count' => 0, 'pending_count' => 0, 'by_type' => []];
         }
 
-        $user = (new User())->findById($userId);
-        $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-        $baseFilter = $isAdmin ? [] : ['user_id' => $userId];
+        $baseFilter = TenantScope::scopedFilter();
 
         // Single aggregation for order stats
         $pipeline = [];
-        if (!empty($baseFilter)) {
-            $pipeline[] = ['$match' => $baseFilter];
-        }
+        $pipeline[] = ['$match' => $baseFilter];
         $pipeline[] = ['$group' => [
             '_id' => null,
             'total_count' => ['$sum' => 1],
@@ -506,9 +557,7 @@ class Order
 
         // Orders by type
         $typePipeline = [];
-        if (!empty($baseFilter)) {
-            $typePipeline[] = ['$match' => $baseFilter];
-        }
+        $typePipeline[] = ['$match' => $baseFilter];
         $typePipeline[] = ['$group' => ['_id' => '$type', 'count' => ['$sum' => 1]]];
 
         $typeResult = $this->collection->aggregate($typePipeline)->toArray();

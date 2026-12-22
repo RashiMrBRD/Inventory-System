@@ -4,20 +4,23 @@
  * Lists all journal entries
  */
 
-session_start();
+require_once __DIR__ . '/../../../vendor/autoload.php';
+
+\App\Helper\SessionHelper::start();
 
 // Initialize timezone
 require_once __DIR__ . '/../utils/init_timezone.php';
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     header('Location: login');
     exit;
 }
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
 use App\Controller\AccountingController;
 use App\Model\JournalEntry;
+use App\Helper\HtmlHelper;
 
 $accountingController = new AccountingController();
 $user = $_SESSION['user_id'];
@@ -50,6 +53,12 @@ function formatMoney($amount, $symbol) {
 
 // Handle actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!\App\Helper\CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo 'Invalid CSRF token';
+        exit;
+    }
+
     $action = $_POST['action'] ?? '';
     $entryId = $_POST['entry_id'] ?? '';
     $entryIds = $_POST['entry_ids'] ?? [];
@@ -271,7 +280,7 @@ unset($_SESSION['flash_message'], $_SESSION['flash_type']);
 </div>
 
 <?php if ($flashMessage): ?>
-<div class="alert alert-<?php echo $flashType; ?> mb-4">
+<div class="alert alert-<?php echo in_array($flashType, ['success', 'danger', 'error', 'warning', 'info'], true) ? $flashType : 'info'; ?> mb-4">
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M9 12L11 14L15 10M21 12C21 16.9706 16.9706 21 12 21C7.02944 21 3 16.9706 3 12C3 7.02944 7.02944 3 12 3C16.9706 3 21 7.02944 21 12Z" stroke="currentColor" stroke-width="2"/></svg>
   <span><?php echo htmlspecialchars($flashMessage); ?></span>
 </div>
@@ -352,15 +361,15 @@ unset($_SESSION['flash_message'], $_SESSION['flash_type']);
         $entryId = (string)$entry['_id'];
       ?>
       <tr>
-        <td><input type="checkbox" class="entry-checkbox" value="<?php echo $entryId; ?>" onchange="updateBulkActions()"></td>
-        <td class="font-mono font-medium"><a href="journal-entry-detail?id=<?php echo $entryId; ?>" class="text-primary hover:underline"><?php echo htmlspecialchars($entry['entry_number']); ?></a></td>
+        <td><input type="checkbox" class="entry-checkbox" value="<?php echo HtmlHelper::escape($entryId); ?>" onchange="updateBulkActions()"></td>
+        <td class="font-mono font-medium"><a href="journal-entry-detail?id=<?php echo urlencode($entryId); ?>" class="text-primary hover:underline"><?php echo htmlspecialchars($entry['entry_number']); ?></a></td>
         <td><?php echo $entryDate; ?></td>
         <td><span class="badge badge-default"><?php echo htmlspecialchars(ucfirst($entry['entry_type'])); ?></span></td>
         <td class="col-description" title="<?php echo htmlspecialchars($entry['description']); ?>"><?php echo htmlspecialchars($entry['description']); ?></td>
         <td class="text-right font-mono"><?php echo formatMoney($entry['total_debit'], $currencySymbol); ?></td>
         <td class="text-right font-mono"><?php echo formatMoney($entry['total_credit'], $currencySymbol); ?></td>
         <td><?php if ($status === JournalEntry::STATUS_DRAFT): ?><span class="badge badge-warning">Draft</span><?php elseif ($status === JournalEntry::STATUS_POSTED): ?><span class="badge badge-success">Posted</span><?php elseif ($status === JournalEntry::STATUS_VOID): ?><span class="badge badge-danger">Void</span><?php endif; ?></td>
-        <td><div class="flex gap-1" style="flex-wrap: wrap;"><a href="journal-entry-detail?id=<?php echo $entryId; ?>" class="btn btn-ghost btn-sm" title="View"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12C9 10.3431 10.3431 9 12 9C13.6569 9 15 10.3431 15 12Z" stroke="currentColor" stroke-width="2"/><path d="M2 12C2 12 5 5 12 5C19 5 22 12 22 12C22 12 19 19 12 19C5 19 2 12 2 12Z" stroke="currentColor" stroke-width="2"/></svg></a><?php if ($status === JournalEntry::STATUS_DRAFT): ?><form method="POST" style="display: inline;"><input type="hidden" name="action" value="post"><input type="hidden" name="entry_id" value="<?php echo $entryId; ?>"><button type="submit" class="btn btn-ghost btn-sm text-success" title="Post" onclick="return confirm('Post this entry?')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M5 13L9 17L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></form><a href="journal-entry-form?copy=<?php echo $entryId; ?>" class="btn btn-ghost btn-sm" title="Copy"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M8 16H6C4.89543 16 4 15.1046 4 14V6C4 4.89543 4.89543 4 6 4H14C15.1046 4 16 4.89543 16 6V8M10 12H18C19.1046 12 20 12.8954 20 14V18C20 19.1046 19.1046 20 18 20H10C8.89543 20 8 19.1046 8 18V14C8 12.8954 8.89543 12 10 12Z" stroke="currentColor" stroke-width="2"/></svg></a><?php endif; ?><?php if ($status === JournalEntry::STATUS_POSTED): ?><button class="btn btn-ghost btn-sm text-danger" title="Void" onclick="voidEntry('<?php echo $entryId; ?>')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="btn btn-ghost btn-sm" title="Reverse" onclick="reverseEntry('<?php echo $entryId; ?>')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M3 7V17C3 18.1046 3.89543 19 5 19H19C20.1046 19 21 18.1046 21 17V7M3 7L12 13L21 7M3 7L12 3L21 7" stroke="currentColor" stroke-width="2"/></svg></button><?php endif; ?><button class="btn btn-ghost btn-sm" title="More" onclick="showEntryMenu('<?php echo $entryId; ?>', event)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 13C12.5523 13 13 12.5523 13 12C13 11.4477 12.5523 11 12 11C11.4477 11 11 11.4477 11 12C11 12.5523 11.4477 13 12 13Z" stroke="currentColor" stroke-width="2"/><path d="M12 6C12.5523 6 13 5.55228 13 5C13 4.44772 12.5523 4 12 4C11.4477 4 11 4.44772 11 5C11 5.55228 11.4477 6 12 6Z" stroke="currentColor" stroke-width="2"/><path d="M12 20C12.5523 20 13 19.5523 13 19C13 18.4477 12.5523 18 12 18C11.4477 18 11 18.4477 11 19C11 19.5523 11.4477 20 12 20Z" stroke="currentColor" stroke-width="2"/></svg></button></div></td>
+        <td><div class="flex gap-1" style="flex-wrap: wrap;"><a href="journal-entry-detail?id=<?php echo urlencode($entryId); ?>" class="btn btn-ghost btn-sm" title="View"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M15 12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12C9 10.3431 10.3431 9 12 9C13.6569 9 15 10.3431 15 12Z" stroke="currentColor" stroke-width="2"/><path d="M2 12C2 12 5 5 12 5C19 5 22 12 22 12C22 12 19 19 12 19C5 19 2 12 2 12Z" stroke="currentColor" stroke-width="2"/></svg></a><?php if ($status === JournalEntry::STATUS_DRAFT): ?><form method="POST" style="display: inline;"><input type="hidden" name="action" value="post"><input type="hidden" name="entry_id" value="<?php echo HtmlHelper::escape($entryId); ?>"><button type="submit" class="btn btn-ghost btn-sm text-success" title="Post" onclick="return confirm('Post this entry?')"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M5 13L9 17L19 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></form><a href="journal-entry-form?copy=<?php echo urlencode($entryId); ?>" class="btn btn-ghost btn-sm" title="Copy"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M8 16H6C4.89543 16 4 15.1046 4 14V6C4 4.89543 4.89543 4 6 4H14C15.1046 4 16 4.89543 16 6V8M10 12H18C19.1046 12 20 12.8954 20 14V18C20 19.1046 19.1046 20 18 20H10C8.89543 20 8 19.1046 8 18V14C8 12.8954 8.89543 12 10 12Z" stroke="currentColor" stroke-width="2"/></svg></a><?php endif; ?><?php if ($status === JournalEntry::STATUS_POSTED): ?><button class="btn btn-ghost btn-sm text-danger" title="Void" onclick="voidEntry(<?php echo HtmlHelper::jsArgument($entryId); ?>)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><button class="btn btn-ghost btn-sm" title="Reverse" onclick="reverseEntry(<?php echo HtmlHelper::jsArgument($entryId); ?>)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M3 7V17C3 18.1046 3.89543 19 5 19H19C20.1046 19 21 18.1046 21 17V7M3 7L12 13L21 7M3 7L12 3L21 7" stroke="currentColor" stroke-width="2"/></svg></button><?php endif; ?><button class="btn btn-ghost btn-sm" title="More" onclick="showEntryMenu(<?php echo HtmlHelper::jsArgument($entryId); ?>, event)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 13C12.5523 13 13 12.5523 13 12C13 11.4477 12.5523 11 12 11C11.4477 11 11 11.4477 11 12C11 12.5523 11.4477 13 12 13Z" stroke="currentColor" stroke-width="2"/><path d="M12 6C12.5523 6 13 5.55228 13 5C13 4.44772 12.5523 4 12 4C11.4477 4 11 4.44772 11 5C11 5.55228 11.4477 6 12 6Z" stroke="currentColor" stroke-width="2"/><path d="M12 20C12.5523 20 13 19.5523 13 19C13 18.4477 12.5523 18 12 18C11.4477 18 11 18.4477 11 19C11 19.5523 11.4477 20 12 20Z" stroke="currentColor" stroke-width="2"/></svg></button></div></td>
       </tr>
       <?php endforeach; ?>
     </tbody>
@@ -950,7 +959,7 @@ document.getElementById('void-backdrop').addEventListener('click', closeVoidModa
 // ========== REVERSE ENTRY ==========
 function reverseEntry(entryId) {
   if (confirm('Create a reversing entry? This will create a new entry with opposite debits/credits.')) {
-    window.location.href = `journal-entry-form?reverse=${entryId}`;
+    window.location.href = `journal-entry-form?reverse=${encodeURIComponent(entryId)}`;
   }
 }
 
@@ -960,7 +969,7 @@ function exportData() {
   Toast.info('Preparing export...');
   
   // Build URL with current filters
-  const params = new URLSearchParams(<?php echo json_encode($_GET); ?>);
+  const params = new URLSearchParams(<?php echo json_encode($_GET, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>);
   window.location.href = 'api/export-journal-entries?' + params.toString();
   
   // Show success after a delay (file download will start)
@@ -977,24 +986,26 @@ function showImportModal() {
 // ========== ENTRY MENU ==========
 function showEntryMenu(entryId, event) {
   event.stopPropagation();
+  const entryIdArg = escapeInlineJsArgument(entryId);
+  const editUrlArg = escapeInlineJsArgument('journal-entry-form?edit=' + encodeURIComponent(entryId));
   
   const menu = document.createElement('div');
   menu.style.cssText = 'position:absolute;background:white;border:1px solid #ddd;border-radius:8px;padding:0.5rem;box-shadow:0 4px 12px rgba(0,0,0,0.15);z-index:1000;min-width:180px;';
   menu.innerHTML = `
-    <button onclick="window.location.href='journal-entry-form?edit=${entryId}'" style="display:block;width:100%;text-align:left;padding:0.5rem;border:none;background:none;cursor:pointer;border-radius:4px;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='none'">
+    <button onclick="window.location.href=${editUrlArg}" style="display:block;width:100%;text-align:left;padding:0.5rem;border:none;background:none;cursor:pointer;border-radius:4px;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='none'">
       ✏️ Edit Entry
     </button>
-    <button onclick="duplicateEntry('${entryId}')" style="display:block;width:100%;text-align:left;padding:0.5rem;border:none;background:none;cursor:pointer;border-radius:4px;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='none'">
+    <button onclick="duplicateEntry(${entryIdArg})" style="display:block;width:100%;text-align:left;padding:0.5rem;border:none;background:none;cursor:pointer;border-radius:4px;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='none'">
       📋 Duplicate
     </button>
-    <button onclick="printEntry('${entryId}')" style="display:block;width:100%;text-align:left;padding:0.5rem;border:none;background:none;cursor:pointer;border-radius:4px;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='none'">
+    <button onclick="printEntry(${entryIdArg})" style="display:block;width:100%;text-align:left;padding:0.5rem;border:none;background:none;cursor:pointer;border-radius:4px;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='none'">
       🖨️ Print
     </button>
-    <button onclick="viewAuditTrail('${entryId}')" style="display:block;width:100%;text-align:left;padding:0.5rem;border:none;background:none;cursor:pointer;border-radius:4px;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='none'">
+    <button onclick="viewAuditTrail(${escapeInlineJsArgument(entryId)})" style="display:block;width:100%;text-align:left;padding:0.5rem;border:none;background:none;cursor:pointer;border-radius:4px;" onmouseover="this.style.background='#f5f5f5'" onmouseout="this.style.background='none'">
       📜 Audit Trail
     </button>
     <hr style="margin:0.5rem 0;border:none;border-top:1px solid #eee;">
-    <button onclick="deleteEntry('${entryId}')" style="display:block;width:100%;text-align:left;padding:0.5rem;border:none;background:none;cursor:pointer;color:#dc2626;border-radius:4px;" onmouseover="this.style.background='#fef2f2'" onmouseout="this.style.background='none'">
+    <button onclick="deleteEntry(${entryIdArg})" style="display:block;width:100%;text-align:left;padding:0.5rem;border:none;background:none;cursor:pointer;color:#dc2626;border-radius:4px;" onmouseover="this.style.background='#fef2f2'" onmouseout="this.style.background='none'">
       🗑️ Delete
     </button>
   `;
@@ -1070,7 +1081,7 @@ function viewAuditTrail(entryId) {
   `;
   
   // Fetch actual audit data from database
-  fetch(`api/get-audit-trail?entry_id=${entryId}`)
+  fetch(`api/get-audit-trail?entry_id=${encodeURIComponent(entryId)}`)
     .then(response => response.json())
     .then(result => {
       if (!result.success) {
@@ -1090,11 +1101,11 @@ function viewAuditTrail(entryId) {
       </div>
       <div class="audit-row">
         <span class="audit-label">Entry Number</span>
-        <span class="audit-value" style="font-family: monospace; font-weight: 600;">${auditData.entryNumber}</span>
+        <span class="audit-value" style="font-family: monospace; font-weight: 600;">${escapeHtml(auditData.entryNumber)}</span>
       </div>
       <div class="audit-row">
         <span class="audit-label">Entry ID</span>
-        <span class="audit-value" style="font-family: monospace; font-size: 0.75rem;">${auditData.fullEntryId}</span>
+        <span class="audit-value" style="font-family: monospace; font-size: 0.75rem;">${escapeHtml(auditData.fullEntryId)}</span>
       </div>
     </div>
     
@@ -1109,15 +1120,15 @@ function viewAuditTrail(entryId) {
       </div>
       <div class="audit-row">
         <span class="audit-label">Created By</span>
-        <span class="audit-value">${auditData.created.user}</span>
+        <span class="audit-value">${escapeHtml(auditData.created.user)}</span>
       </div>
       <div class="audit-row">
         <span class="audit-label">Created At</span>
-        <span class="audit-value">${auditData.created.timestamp}</span>
+        <span class="audit-value">${escapeHtml(auditData.created.timestamp)}</span>
       </div>
       <div class="audit-row">
         <span class="audit-label">IP Address</span>
-        <span class="audit-value" style="font-family: monospace;">${auditData.created.ipAddress}</span>
+        <span class="audit-value" style="font-family: monospace;">${escapeHtml(auditData.created.ipAddress)}</span>
       </div>
     </div>
     
@@ -1132,15 +1143,15 @@ function viewAuditTrail(entryId) {
       </div>
       <div class="audit-row">
         <span class="audit-label">Modified By</span>
-        <span class="audit-value">${auditData.modified.user}</span>
+        <span class="audit-value">${escapeHtml(auditData.modified.user)}</span>
       </div>
       <div class="audit-row">
         <span class="audit-label">Modified At</span>
-        <span class="audit-value">${auditData.modified.timestamp}</span>
+        <span class="audit-value">${escapeHtml(auditData.modified.timestamp)}</span>
       </div>
       <div class="audit-row">
         <span class="audit-label">IP Address</span>
-        <span class="audit-value" style="font-family: monospace;">${auditData.modified.ipAddress}</span>
+        <span class="audit-value" style="font-family: monospace;">${escapeHtml(auditData.modified.ipAddress)}</span>
       </div>
     </div>
     
@@ -1157,11 +1168,11 @@ function viewAuditTrail(entryId) {
         ${auditData.history.map(item => `
           <div class="audit-timeline-item">
             <div class="audit-timeline-header">
-              <span class="audit-timeline-action">${item.action}</span>
-              <span class="audit-timeline-time">${item.timestamp}</span>
+              <span class="audit-timeline-action">${escapeHtml(item.action)}</span>
+              <span class="audit-timeline-time">${escapeHtml(item.timestamp)}</span>
             </div>
-            <div class="audit-timeline-user">By ${item.user}</div>
-            <div class="audit-timeline-details">${item.details}</div>
+            <div class="audit-timeline-user">By ${escapeHtml(item.user)}</div>
+            <div class="audit-timeline-details">${escapeHtml(item.details)}</div>
           </div>
         `).join('')}
       </div>
@@ -1189,8 +1200,8 @@ function viewAuditTrail(entryId) {
             <path d="M12 8v4M12 16h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           </svg>
           <p style="color: var(--text-primary); font-weight: 600; margin-bottom: 0.5rem;">Failed to Load Audit Trail</p>
-          <p style="color: var(--text-secondary); font-size: 0.875rem;">${error.message}</p>
-          <button class="btn btn-secondary" style="margin-top: 1rem;" onclick="viewAuditTrail('${entryId}')">
+          <p style="color: var(--text-secondary); font-size: 0.875rem;">${escapeHtml(error.message)}</p>
+          <button class="btn btn-secondary" style="margin-top: 1rem;" onclick="viewAuditTrail(${escapeInlineJsArgument(entryId)})">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="margin-right: 0.5rem;">
               <path d="M1 4v6h6M23 20v-6h-6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
               <path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -1220,7 +1231,7 @@ function deleteEntry(entryId) {
     form.method = 'POST';
     form.innerHTML = `
       <input type="hidden" name="action" value="delete">
-      <input type="hidden" name="entry_id" value="${entryId}">
+      <input type="hidden" name="entry_id" value="${escapeHtml(entryId)}">
     `;
     document.body.appendChild(form);
     form.submit();
@@ -1267,7 +1278,7 @@ function confirmDuplicate() {
   
   // Redirect to form with copy parameter
   setTimeout(() => {
-    window.location.href = `journal-entry-form.php?copy=${currentDuplicateEntryId}`;
+    window.location.href = `journal-entry-form.php?copy=${encodeURIComponent(currentDuplicateEntryId)}`;
   }, 300);
 }
 
@@ -1285,7 +1296,7 @@ function printEntry(entryId) {
   printContainer.style.display = 'block';
   
   // Fetch entry data for printing
-  fetch(`api/get-journal-entry-print?entry_id=${entryId}`)
+  fetch(`api/get-journal-entry-print?entry_id=${encodeURIComponent(entryId)}`)
     .then(response => response.json())
     .then(result => {
       if (!result.success) {
@@ -1293,7 +1304,7 @@ function printEntry(entryId) {
       }
       
       const entry = result.data;
-      const currencySymbol = '<?php echo $currencySymbol; ?>';
+      const currencySymbol = <?php echo json_encode((string)$currencySymbol, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
       
       // Format money
       function formatMoney(amount) {
@@ -1314,13 +1325,13 @@ function printEntry(entryId) {
                 <div style="font-size: 14px; color: #666; font-weight: 500;">Inventory Management System</div>
               </div>
               <div style="text-align: right;">
-                <div style="font-size: 20px; font-weight: 700; font-family: monospace; color: #000;">${entry.entry_number}</div>
-                <div style="font-size: 12px; color: #666; margin-top: 0.25rem;">${entry.status.toUpperCase()}</div>
+                <div style="font-size: 20px; font-weight: 700; font-family: monospace; color: #000;">${escapeHtml(entry.entry_number)}</div>
+                <div style="font-size: 12px; color: #666; margin-top: 0.25rem;">${escapeHtml(String(entry.status || 'draft').toUpperCase())}</div>
               </div>
             </div>
             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; padding-top: 0.75rem; border-top: 1px solid #e5e5e5; font-size: 13px;">
-              <div><span style="font-weight: 600; color: #666;">Date:</span> <span style="font-weight: 600;">${entry.entry_date}</span></div>
-              <div style="text-align: right;"><span style="font-weight: 600; color: #666;">Type:</span> <span style="font-weight: 600;">${entry.entry_type}</span></div>
+              <div><span style="font-weight: 600; color: #666;">Date:</span> <span style="font-weight: 600;">${escapeHtml(entry.entry_date)}</span></div>
+              <div style="text-align: right;"><span style="font-weight: 600; color: #666;">Type:</span> <span style="font-weight: 600;">${escapeHtml(entry.entry_type)}</span></div>
             </div>
           </div>
           
@@ -1328,7 +1339,7 @@ function printEntry(entryId) {
           ${entry.reference ? `
             <div style="margin-bottom: 1rem; padding: 0.75rem; background: #f9f9f9; border-left: 3px solid #666;">
               <span style="font-weight: 600; color: #666; font-size: 13px;">Reference:</span>
-              <span style="font-weight: 600; font-size: 14px; margin-left: 0.5rem;">${entry.reference}</span>
+              <span style="font-weight: 600; font-size: 14px; margin-left: 0.5rem;">${escapeHtml(entry.reference)}</span>
             </div>
           ` : ''}
           
@@ -1336,7 +1347,7 @@ function printEntry(entryId) {
             <div style="margin: 1rem 0;">
               <div class="print-label">Description:</div>
               <div style="padding: 0.5rem; background: #f9f9f9; border: 1px solid #e5e5e5; border-radius: 4px;">
-                ${entry.description}
+                ${escapeHtml(entry.description)}
               </div>
             </div>
           ` : ''}
@@ -1355,9 +1366,9 @@ function printEntry(entryId) {
             <tbody>
               ${entry.lines.map(line => `
                 <tr>
-                  <td style="font-family: monospace;">${line.account_code}</td>
-                  <td>${line.account_name}</td>
-                  <td style="font-size: 0.9em; color: #666;">${line.description || '-'}</td>
+                  <td style="font-family: monospace;">${escapeHtml(line.account_code)}</td>
+                  <td>${escapeHtml(line.account_name)}</td>
+                  <td style="font-size: 0.9em; color: #666;">${escapeHtml(line.description || '-')}</td>
                   <td class="text-right" style="font-family: monospace;">
                     ${line.debit > 0 ? formatMoney(line.debit) : '-'}
                   </td>
@@ -1381,7 +1392,7 @@ function printEntry(entryId) {
           ${entry.tags && entry.tags.length > 0 ? `
             <div style="margin: 1rem 0;">
               <span class="print-label">Tags:</span>
-              ${entry.tags.map(tag => `<span style="display: inline-block; padding: 0.25rem 0.5rem; margin: 0.25rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 4px; font-size: 0.875rem;">${tag}</span>`).join('')}
+              ${entry.tags.map(tag => `<span style="display: inline-block; padding: 0.25rem 0.5rem; margin: 0.25rem; background: #f0f0f0; border: 1px solid #ddd; border-radius: 4px; font-size: 0.875rem;">${escapeHtml(tag)}</span>`).join('')}
             </div>
           ` : ''}
           
@@ -1389,7 +1400,7 @@ function printEntry(entryId) {
             <div style="margin: 1rem 0;">
               <div class="print-label">Notes:</div>
               <div style="padding: 0.5rem; background: #f9f9f9; border: 1px solid #e5e5e5; border-radius: 4px; font-size: 0.9em;">
-                ${entry.notes}
+                ${escapeHtml(entry.notes)}
               </div>
             </div>
           ` : ''}
@@ -1399,8 +1410,8 @@ function printEntry(entryId) {
             <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; font-size: 0.875rem;">
               <div>
                 <div class="print-label">Created By:</div>
-                <div>${entry.created_by}</div>
-                <div style="color: #666;">${entry.created_at}</div>
+                <div>${escapeHtml(entry.created_by)}</div>
+                <div style="color: #666;">${escapeHtml(entry.created_at)}</div>
               </div>
               <div style="text-align: right;">
                 <div class="print-label">Printed:</div>

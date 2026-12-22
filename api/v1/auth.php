@@ -7,18 +7,13 @@
 require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\AuthController;
+use App\Helper\CorsHelper;
+
+$appConfig = require __DIR__ . '/../../config/app.php';
+CorsHelper::handleRequest($appConfig['cors'] ?? [], true);
 
 // Set headers for JSON API response
-header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
-
-// Handle preflight OPTIONS request
-if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
-    http_response_code(200);
-    exit();
-}
+header('Content-Type: application/json; charset=UTF-8');
 
 $authController = new AuthController();
 $response = [];

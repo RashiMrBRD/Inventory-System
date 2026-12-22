@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * BIR Forms API
  * Handles BIR form generation and management
@@ -25,16 +26,16 @@ set_exception_handler(function($exception) {
     exit;
 });
 
-session_start();
+\App\Helper\SessionHelper::start();
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     echo json_encode(['success' => false, 'message' => 'Unauthorized access']);
     exit;
 }
 
 // Include required files
-require_once __DIR__ . '/../../vendor/autoload.php';
 use App\Service\BIRService;
 use App\Helper\CurrencyHelper;
 use App\Controller\AuthController;
@@ -49,6 +50,21 @@ if (!$authController->isLoggedIn()) {
 
 // Get action
 $action = $_POST['action'] ?? $_GET['action'] ?? '';
+$readOnlyActions = ['list_forms', 'view_form', 'download_pdf'];
+
+if (!in_array($action, $readOnlyActions, true)) {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['success' => false, 'message' => 'Method not allowed']);
+        exit;
+    }
+
+    if (!\App\Helper\CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
+        exit;
+    }
+}
 
 try {
     switch ($action) {
@@ -86,7 +102,7 @@ try {
             break;
             
         case 'generate_2307':
-            $paymentId = (int)($_POST['payment_id'] ?? 0);
+            $paymentId = trim((string)($_POST['payment_id'] ?? ''));
             $result = BIRService::generate2307($paymentId);
             echo json_encode(['success' => true, 'data' => $result]);
             break;
@@ -105,7 +121,7 @@ try {
             break;
             
         case 'submit_efps':
-            $formId = (int)($_POST['form_id'] ?? 0);
+            $formId = trim((string)($_POST['form_id'] ?? ''));
             $formData = json_decode($_POST['form_data'], true) ?? [];
             $formData['id'] = $formId;
             $result = BIRService::submitToEFPS($formData);

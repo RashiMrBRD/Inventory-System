@@ -2,7 +2,10 @@
 
 namespace App\Model;
 
+use App\Security\TenantScope;
+use App\Security\UploadSecurity;
 use App\Service\DatabaseService;
+use App\Service\DocumentSequenceService;
 use MongoDB\BSON\ObjectId;
 use MongoDB\Collection;
 
@@ -102,6 +105,7 @@ class JournalEntry
                 'updated_at' => new \MongoDB\BSON\UTCDateTime()
             ];
 
+            $entry = TenantScope::stampDocument($entry);
             $result = $this->collection->insertOne($entry);
 
             // Auto-post if requested
@@ -203,20 +207,13 @@ class JournalEntry
      */
     public function postEntry(string $entryId, ?string $userId = null): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
             $entry = $this->getEntry($entryId);
 
             if (!$entry) {
                 throw new \Exception("Entry not found");
-            }
-
-            // Verify user owns this entry (unless admin)
-            if ($userId) {
-                $user = (new User())->findById($userId);
-                $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
-                if (!$isAdmin && ($entry['user_id'] ?? null) !== $userId) {
-                    throw new \Exception("You don't have permission to post this entry");
-                }
             }
 
             if ($entry['status'] !== self::STATUS_DRAFT) {
@@ -240,7 +237,7 @@ class JournalEntry
 
             // Update entry status
             $this->collection->updateOne(
-                ['_id' => new ObjectId($entryId)],
+                TenantScope::scopedIdFilter($entryId),
                 [
                     '$set' => [
                         'status' => self::STATUS_POSTED,
@@ -291,6 +288,8 @@ class JournalEntry
      */
     public function voidEntry(string $entryId, string $reason = ''): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
             $entry = $this->getEntry($entryId);
             
@@ -319,7 +318,7 @@ class JournalEntry
 
             // Update entry status
             $this->collection->updateOne(
-                ['_id' => new ObjectId($entryId)],
+                TenantScope::scopedIdFilter($entryId),
                 [
                     '$set' => [
                         'status' => self::STATUS_VOID,
@@ -347,6 +346,8 @@ class JournalEntry
      */
     public function updateEntry(string $entryId, array $entryData, array $lines): array
     {
+        TenantScope::assertCanWrite();
+
         try {
             $entry = $this->getEntry($entryId);
             
@@ -423,13 +424,13 @@ class JournalEntry
                 'requires_approval' => $entryData['requires_approval'] ?? false,
                 'auto_post' => $entryData['auto_post'] ?? false,
                 'updated_at' => new \MongoDB\BSON\UTCDateTime(),
-                'modified_by' => $entryData['created_by'],
+                'modified_by' => TenantScope::currentUserId(),
                 'modified_at' => new \MongoDB\BSON\UTCDateTime(),
                 'modified_ip' => $_SERVER['REMOTE_ADDR'] ?? 'unknown'
             ];
 
             $result = $this->collection->updateOne(
-                ['_id' => new ObjectId($entryId)],
+                TenantScope::scopedIdFilter($entryId),
                 ['$set' => $updateData]
             );
 
@@ -462,6 +463,8 @@ class JournalEntry
      */
     public function deleteEntry(string $entryId): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
             $entry = $this->getEntry($entryId);
             
@@ -486,7 +489,7 @@ class JournalEntry
             }
 
             // Delete the entry
-            $result = $this->collection->deleteOne(['_id' => new ObjectId($entryId)]);
+            $result = $this->collection->deleteOne(TenantScope::scopedIdFilter($entryId));
 
             return $result->getDeletedCount() > 0;
         } catch (\Exception $e) {
@@ -504,7 +507,7 @@ class JournalEntry
     public function getEntry(string $entryId): ?array
     {
         try {
-            $entry = $this->collection->findOne(['_id' => new ObjectId($entryId)]);
+            $entry = $this->collection->findOne(TenantScope::scopedIdFilter($entryId));
             return $entry ? (array)$entry : null;
         } catch (\Exception $e) {
             return null;
@@ -530,17 +533,13 @@ class JournalEntry
         $user = (new User())->findById($userId);
         $isAdmin = ($user['access_level'] ?? 'user') === 'admin';
 
-        // Add user_id filter for non-admin users
-        if (!$isAdmin) {
-            $filter['user_id'] = $userId;
-        }
 
         $options = [
             'sort' => ['entry_date' => -1, 'entry_number' => -1],
             'limit' => $limit
         ];
 
-        $entries = $this->collection->find($filter, $options)->toArray();
+        $entries = $this->collection->find(TenantScope::scopedFilter($filter), $options)->toArray();
 
         return array_map(function($entry) {
             return (array)$entry;
@@ -558,14 +557,14 @@ class JournalEntry
     {
         $regex = new \MongoDB\BSON\Regex($query, 'i');
         
-        $items = $this->collection->find([
+        $items = $this->collection->find(TenantScope::scopedFilter([
             '$or' => [
                 ['entry_number' => $regex],
                 ['description' => $regex],
                 ['reference_number' => $regex],
                 ['notes' => $regex]
             ]
-        ])->toArray();
+        ]))->toArray();
         
         return array_map(function($item) {
             return (array)$item;
@@ -603,26 +602,8 @@ class JournalEntry
      */
     private function generateEntryNumber(string $userId): string
     {
-        $year = date('Y');
-        $month = date('m');
-
-        // Find the highest entry number for this month and user
-        $lastEntry = $this->collection->findOne(
-            [
-                'entry_number' => ['$regex' => "^JE-{$year}{$month}"],
-                'user_id' => $userId
-            ],
-            ['sort' => ['entry_number' => -1]]
-        );
-
-        if ($lastEntry) {
-            $lastNumber = intval(substr($lastEntry['entry_number'], -4));
-            $newNumber = $lastNumber + 1;
-        } else {
-            $newNumber = 1;
-        }
-
-        return "JE-{$year}{$month}-" . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
+        $prefix = 'JE-' . date('Ym') . '-';
+        return (new DocumentSequenceService())->nextFormatted($this->collection, 'entry_number', $prefix, 4);
     }
 
     /**
@@ -677,42 +658,53 @@ class JournalEntry
      */
     public function addAttachment(string $entryId, array $file): array
     {
+        TenantScope::assertCanWrite();
+
         try {
-            if ($file['error'] !== UPLOAD_ERR_OK) {
-                throw new \Exception("File upload failed");
+            $this->requireAccessibleEntry($entryId);
+
+            $validation = UploadSecurity::validateDocumentUpload($file, 10 * 1024 * 1024);
+            if (!$validation['valid']) {
+                throw new \Exception($validation['error'] ?? 'Invalid attachment');
             }
 
-            // Validate file size (max 10MB)
-            if ($file['size'] > 10 * 1024 * 1024) {
-                throw new \Exception("File size exceeds 10MB limit");
-            }
+            $safeFilename = UploadSecurity::sanitizeFilename((string)($file['name'] ?? 'attachment'));
+            $detectedMimeType = $validation['mime_type'];
+            $fileSize = (int)$file['size'];
 
             // Upload to GridFS
             $stream = fopen($file['tmp_name'], 'r');
-            $fileId = $this->gridFSBucket->uploadFromStream(
-                $file['name'],
-                $stream,
-                ['metadata' => [
-                    'entry_id' => $entryId,
-                    'original_name' => $file['name'],
-                    'mime_type' => $file['type'],
-                    'size' => $file['size'],
-                    'uploaded_at' => new \MongoDB\BSON\UTCDateTime()
-                ]]
-            );
-            fclose($stream);
+            if (!is_resource($stream)) {
+                throw new \Exception('Unable to read uploaded attachment');
+            }
+
+            try {
+                $fileId = $this->gridFSBucket->uploadFromStream(
+                    $safeFilename,
+                    $stream,
+                    ['metadata' => [
+                        'entry_id' => $entryId,
+                        'original_name' => $safeFilename,
+                        'mime_type' => $detectedMimeType,
+                        'size' => $fileSize,
+                        'uploaded_at' => new \MongoDB\BSON\UTCDateTime()
+                    ]]
+                );
+            } finally {
+                fclose($stream);
+            }
 
             // Add attachment reference to entry
             $attachment = [
                 'file_id' => (string)$fileId,
-                'filename' => $file['name'],
-                'mime_type' => $file['type'],
-                'size' => $file['size'],
+                'filename' => $safeFilename,
+                'mime_type' => $detectedMimeType,
+                'size' => $fileSize,
                 'uploaded_at' => new \MongoDB\BSON\UTCDateTime()
             ];
 
             $this->collection->updateOne(
-                ['_id' => new ObjectId($entryId)],
+                TenantScope::scopedIdFilter($entryId),
                 [
                     '$push' => ['attachments' => $attachment],
                     '$set' => ['updated_at' => new \MongoDB\BSON\UTCDateTime()]
@@ -722,7 +714,7 @@ class JournalEntry
             return [
                 'success' => true,
                 'file_id' => (string)$fileId,
-                'filename' => $file['name']
+                'filename' => $safeFilename
             ];
         } catch (\Exception $e) {
             return [
@@ -741,13 +733,27 @@ class JournalEntry
      */
     public function deleteAttachment(string $entryId, string $fileId): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
+            $entry = $this->requireAccessibleEntry($entryId);
+            $attachmentBelongsToEntry = false;
+            foreach (($entry['attachments'] ?? []) as $attachment) {
+                if (($attachment['file_id'] ?? null) === $fileId) {
+                    $attachmentBelongsToEntry = true;
+                    break;
+                }
+            }
+            if (!$attachmentBelongsToEntry || preg_match('/^[a-f0-9]{24}$/i', $fileId) !== 1) {
+                throw new \Exception('Attachment not found for this journal entry');
+            }
+
             // Delete from GridFS
             $this->gridFSBucket->delete(new ObjectId($fileId));
 
             // Remove from entry
             $this->collection->updateOne(
-                ['_id' => new ObjectId($entryId)],
+                TenantScope::scopedIdFilter($entryId),
                 [
                     '$pull' => ['attachments' => ['file_id' => $fileId]],
                     '$set' => ['updated_at' => new \MongoDB\BSON\UTCDateTime()]
@@ -770,13 +776,22 @@ class JournalEntry
     public function downloadAttachment(string $fileId): ?array
     {
         try {
+            if (preg_match('/^[a-f0-9]{24}$/i', $fileId) !== 1) {
+                return null;
+            }
+
+            $entry = $this->collection->findOne(TenantScope::scopedFilter(['attachments.file_id' => $fileId]));
+            if (!$entry || !$this->canAccessEntry((array)$entry)) {
+                return null;
+            }
+
             $file = $this->gridFSBucket->findOne(['_id' => new ObjectId($fileId)]);
             if (!$file) {
                 return null;
             }
 
             return [
-                'filename' => $file->filename,
+                'filename' => UploadSecurity::sanitizeFilename((string)$file->filename),
                 'mime_type' => $file->metadata['mime_type'] ?? 'application/octet-stream',
                 'size' => $file->length,
                 'stream' => $this->gridFSBucket->openDownloadStream(new ObjectId($fileId))
@@ -788,6 +803,36 @@ class JournalEntry
     }
 
     /**
+     * Load a journal entry only when the current user owns it or is an administrator.
+     *
+     * @return array<string,mixed>
+     */
+    private function requireAccessibleEntry(string $entryId): array
+    {
+        if (preg_match('/^[a-f0-9]{24}$/i', $entryId) !== 1) {
+            throw new \Exception('Invalid journal entry identifier');
+        }
+
+        $entry = $this->collection->findOne(TenantScope::scopedIdFilter($entryId));
+        if (!$entry) {
+            throw new \Exception('Journal entry not found');
+        }
+
+        $entry = (array)$entry;
+        if (!$this->canAccessEntry($entry)) {
+            throw new \Exception("You don't have permission to access this journal entry");
+        }
+
+        return $entry;
+    }
+
+    /** @param array<string,mixed> $entry */
+    private function canAccessEntry(array $entry): bool
+    {
+        return TenantScope::userCanAccessDocument($entry, TenantScope::currentTenantId());
+    }
+
+    /**
      * Create recurring entry template
      * 
      * @param string $entryId Entry ID to use as template
@@ -795,6 +840,8 @@ class JournalEntry
      */
     public function createRecurringTemplate(string $entryId): bool
     {
+        TenantScope::assertCanWrite();
+
         try {
             $entry = $this->getEntry($entryId);
             if (!$entry) {
@@ -802,7 +849,7 @@ class JournalEntry
             }
 
             $this->collection->updateOne(
-                ['_id' => new ObjectId($entryId)],
+                TenantScope::scopedIdFilter($entryId),
                 [
                     '$set' => [
                         'is_recurring' => true,

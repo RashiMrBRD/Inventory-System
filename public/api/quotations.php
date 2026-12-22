@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Quotations API Endpoint
  * Handle CRUD operations for quotations
@@ -6,7 +7,6 @@
 
 header('Content-Type: application/json');
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Controller\AuthController;
 use App\Model\Quotation;
@@ -17,6 +17,12 @@ $authController = new AuthController();
 if (!$authController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
+}
+
+if (\App\Helper\CsrfHelper::isUnsafeMethod((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) && !\App\Helper\CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
     exit;
 }
 
@@ -32,7 +38,7 @@ try {
                 $data = json_decode(file_get_contents('php://input'), true);
                 
                 $quotationData = [
-                    'quote_number' => $data['quote_number'] ?? 'QT-' . date('Ymd') . '-' . rand(1000, 9999),
+                    'quote_number' => $data['quote_number'] ?? '',
                     'customer' => $data['customer'] ?? '',
                     'customer_email' => $data['customer_email'] ?? '',
                     'customer_phone' => $data['customer_phone'] ?? '',
@@ -149,7 +155,7 @@ try {
                 
                 // Create new quotation with copied data
                 $newQuotation = [
-                    'quote_number' => 'QT-' . date('Ymd') . '-' . str_pad(rand(1, 9999), 4, '0', STR_PAD_LEFT),
+                    'quote_number' => '',
                     'customer' => $original['customer'],
                     'customer_email' => $original['customer_email'] ?? '',
                     'customer_phone' => $original['customer_phone'] ?? '',

@@ -1,18 +1,19 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Financial Statements API
  * Provides financial data for BIR forms and ITR generation
  */
 
-header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Authorization");
+require_once __DIR__ . "/../../vendor/autoload.php";
 
-// Handle preflight requests
-if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") {
-    exit(0);
-}
+use App\Helper\CorsHelper;
+use App\Helper\SessionHelper;
+
+header("Content-Type: application/json; charset=UTF-8");
+
+$appConfig = require __DIR__ . "/../../config/app.php";
+CorsHelper::handleRequest($appConfig['cors'] ?? [], true);
 
 // Prevent any HTML output before JSON
 error_reporting(E_ALL);
@@ -33,17 +34,15 @@ set_exception_handler(function ($exception) {
 });
 
 // Start session for user authentication
-session_start();
+SessionHelper::start();
 
 // Check if user is authenticated
-if (!isset($_SESSION["user_id"])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode(["success" => false, "message" => "Unauthorized access"]);
     exit();
 }
-
-// Include required files
-require_once __DIR__ . "/../../vendor/autoload.php";
 
 use App\Service\DatabaseService;
 use App\Controller\AuthController;
@@ -94,6 +93,18 @@ try {
 }
 
 /**
+ * Add the authenticated tenant constraint before direct financial aggregation.
+ *
+ * @param array<int,array<string,mixed>> $pipeline
+ * @return array<int,array<string,mixed>>
+ */
+function tenantScopedFinancialPipeline(array $pipeline): array
+{
+    array_unshift($pipeline, ['$match' => \App\Security\TenantScope::scopedFilter([])]);
+    return $pipeline;
+}
+
+/**
  * Get annual financial data for ITR generation
  */
 function getAnnualFinancialData()
@@ -133,7 +144,7 @@ function getAnnualFinancialData()
         ];
 
         $salesResult = $invoicesCollection
-            ->aggregate($salesPipeline)
+            ->aggregate(tenantScopedFinancialPipeline($salesPipeline))
             ->toArray();
         $totalRevenue = !empty($salesResult)
             ? floatval($salesResult[0]["total_revenue"] ?? 0)
@@ -165,7 +176,7 @@ function getAnnualFinancialData()
             ],
         ];
 
-        $costResult = $ordersCollection->aggregate($costPipeline)->toArray();
+        $costResult = $ordersCollection->aggregate(tenantScopedFinancialPipeline($costPipeline))->toArray();
         $costOfGoodsSold = !empty($costResult)
             ? floatval($costResult[0]["total_cost"] ?? 0)
             : 0;
@@ -195,21 +206,11 @@ function getAnnualFinancialData()
         ];
 
         $expenseResult = $expensesCollection
-            ->aggregate($expensePipeline)
+            ->aggregate(tenantScopedFinancialPipeline($expensePipeline))
             ->toArray();
         $businessExpenses = !empty($expenseResult)
             ? floatval($expenseResult[0]["total_expenses"] ?? 0)
             : 0;
-
-        // Alternative: Try to get expenses from inventory with lower/higher difference
-        if (
-            $businessExpenses == 0 &&
-            $totalRevenue > 0 &&
-            $costOfGoodsSold > 0
-        ) {
-            // Estimate expenses as 15-20% of gross sales (common in retail)
-            $businessExpenses = $totalRevenue * 0.15;
-        }
 
         // Get interest income and dividend income from journal entries
         $interestIncome = 0;
@@ -237,7 +238,7 @@ function getAnnualFinancialData()
             ],
         ];
 
-        $incomeResult = $expensesCollection->aggregate($incomePipeline)->toArray();
+        $incomeResult = $expensesCollection->aggregate(tenantScopedFinancialPipeline($incomePipeline))->toArray();
 
         foreach ($incomeResult as $item) {
             if (isset($item["_id"])) {
@@ -268,7 +269,7 @@ function getAnnualFinancialData()
             ],
         ];
 
-        $taxResult = $birFormsCollection->aggregate($taxPipeline)->toArray();
+        $taxResult = $birFormsCollection->aggregate(tenantScopedFinancialPipeline($taxPipeline))->toArray();
         $taxWithheld = !empty($taxResult)
             ? floatval($taxResult[0]["tax_withheld"] ?? 0)
             : 0;
@@ -291,7 +292,7 @@ function getAnnualFinancialData()
         ];
 
         $taxCreditsResult = $paymentsCollection
-            ->aggregate($taxCreditsPipeline)
+            ->aggregate(tenantScopedFinancialPipeline($taxCreditsPipeline))
             ->toArray();
         $taxCredits = !empty($taxCreditsResult)
             ? floatval($taxCreditsResult[0]["total_credits"] ?? 0)
@@ -315,7 +316,7 @@ function getAnnualFinancialData()
         ];
 
         $dutiesResult = $birFormsCollection
-            ->aggregate($dutiesPipeline)
+            ->aggregate(tenantScopedFinancialPipeline($dutiesPipeline))
             ->toArray();
         $importDuties = !empty($dutiesResult)
             ? floatval($dutiesResult[0]["total_duties"] ?? 0)
@@ -338,8 +339,8 @@ function getAnnualFinancialData()
         $taxableIncome = max(0, $grossIncome - $allowableDeductions);
 
         // Calculate tax
-        $corporateTaxRate = 0.25; // 25% under CREATE Law
-        $mcitRate = 0.01; // 1% Minimum Corporate Income Tax
+        $corporateTaxRate = 0.25; // General domestic corporation rate under RA 11534/CREATE.
+        $mcitRate = $taxYear >= 2024 ? 0.02 : 0.01; // 2% for current tax years; pre-July-2023 periods used 1%.
         $regularTax = $taxableIncome * $corporateTaxRate;
         $mcit = $grossIncome * $mcitRate;
         $taxDue = max($regularTax, $mcit);
@@ -446,8 +447,8 @@ function calculateTaxLiability()
     $taxableIncome = max(0, $grossIncome - $totalDeductions);
 
     // Tax rates under CREATE Law
-    $corporateTaxRate = 0.25; // 25% for domestic corporations
-    $mcitRate = 0.01; // 1% Minimum Corporate Income Tax
+    $corporateTaxRate = 0.25; // General domestic corporation rate under RA 11534/CREATE.
+    $mcitRate = 0.02; // Current MCIT rate following the temporary 1% CREATE period.
 
     // Calculate taxes
     $regularTax = $taxableIncome * $corporateTaxRate;
@@ -498,119 +499,11 @@ function calculateTaxLiability()
  */
 function getIncomeStatement()
 {
-    $year = intval($_GET["year"] ?? date("Y"));
-    $month = isset($_GET["month"]) ? intval($_GET["month"]) : null;
-
-    try {
-        $db = DatabaseService::getInstance();
-
-        // Set date range
-        if ($month) {
-            $startDate = new MongoDB\BSON\UTCDateTime(
-                strtotime("$year-$month-01") * 1000,
-            );
-            $endDate = new MongoDB\BSON\UTCDateTime(
-                strtotime("$year-$month-01 +1 month") * 1000,
-            );
-            $period = date("F Y", strtotime("$year-$month-01"));
-        } else {
-            $startDate = new MongoDB\BSON\UTCDateTime(
-                strtotime("$year-01-01") * 1000,
-            );
-            $endDate = new MongoDB\BSON\UTCDateTime(
-                strtotime($year + 1 . "-01-01") * 1000,
-            );
-            $period = "Year $year";
-        }
-
-        // Get revenue
-        $invoicesCollection = $db->getCollection("invoices");
-        $revenuePipeline = [
-            [
-                '$match' => [
-                    "created_at" => ['$gte' => $startDate, '$lt' => $endDate],
-                ],
-            ],
-            [
-                '$group' => [
-                    "_id" => null,
-                    "total" => ['$sum' => '$total_amount'],
-                ],
-            ],
-        ];
-        $revenueResult = $invoicesCollection
-            ->aggregate($revenuePipeline)
-            ->toArray();
-        $revenue = !empty($revenueResult)
-            ? floatval($revenueResult[0]["total"] ?? 0)
-            : 0;
-
-        // Get cost of goods sold
-        $ordersCollection = $db->getCollection("orders");
-        $cogsPipeline = [
-            [
-                '$match' => [
-                    "created_at" => ['$gte' => $startDate, '$lt' => $endDate],
-                ],
-            ],
-            [
-                '$group' => [
-                    "_id" => null,
-                    "total" => ['$sum' => '$total_amount'],
-                ],
-            ],
-        ];
-        $cogsResult = $ordersCollection->aggregate($cogsPipeline)->toArray();
-        $cogs = !empty($cogsResult)
-            ? floatval($cogsResult[0]["total"] ?? 0)
-            : 0;
-
-        // Calculate values
-        $grossProfit = $revenue - $cogs;
-        $operatingExpenses = $revenue * 0.15;
-        $operatingIncome = $grossProfit - $operatingExpenses;
-        $otherIncome = $revenue * 0.02;
-        $netIncome = $operatingIncome + $otherIncome;
-
-        // Use sample data if no real data
-        if ($revenue == 0) {
-            $revenue = 500000;
-            $cogs = 300000;
-            $grossProfit = 200000;
-            $operatingExpenses = 50000;
-            $operatingIncome = 150000;
-            $otherIncome = 10000;
-            $netIncome = 160000;
-        }
-
-        $response = [
-            "success" => true,
-            "data" => [
-                "period" => $period,
-                "revenue" => round($revenue, 2),
-                "cost_of_goods_sold" => round($cogs, 2),
-                "gross_profit" => round($grossProfit, 2),
-                "gross_profit_margin" =>
-                    $revenue > 0
-                        ? round(($grossProfit / $revenue) * 100, 2)
-                        : 0,
-                "operating_expenses" => round($operatingExpenses, 2),
-                "operating_income" => round($operatingIncome, 2),
-                "other_income" => round($otherIncome, 2),
-                "net_income" => round($netIncome, 2),
-                "net_profit_margin" =>
-                    $revenue > 0 ? round(($netIncome / $revenue) * 100, 2) : 0,
-            ],
-        ];
-
-        echo json_encode($response);
-    } catch (Exception $e) {
-        error_log("Error getting income statement: " . $e->getMessage());
-        echo json_encode([
-            "success" => false,
-            "message" => "Failed to get income statement",
-        ]);
-    }
+    http_response_code(501);
+    echo json_encode([
+        "success" => false,
+        "message" => "This report is not available because the previous implementation returned fabricated figures. Use the ledger-backed financial reports instead.",
+    ]);
 }
 
 /**
@@ -618,51 +511,11 @@ function getIncomeStatement()
  */
 function getBalanceSheet()
 {
-    $year = intval($_GET["year"] ?? date("Y"));
-
-    // Sample balance sheet data
-    $response = [
-        "success" => true,
-        "data" => [
-            "as_of" => date("F d, Y"),
-            "assets" => [
-                "current_assets" => [
-                    "cash" => 500000,
-                    "accounts_receivable" => 300000,
-                    "inventory" => 400000,
-                    "prepaid_expenses" => 50000,
-                    "total" => 1250000,
-                ],
-                "non_current_assets" => [
-                    "property_plant_equipment" => 800000,
-                    "intangible_assets" => 100000,
-                    "total" => 900000,
-                ],
-                "total" => 2150000,
-            ],
-            "liabilities" => [
-                "current_liabilities" => [
-                    "accounts_payable" => 200000,
-                    "accrued_expenses" => 100000,
-                    "taxes_payable" => 150000,
-                    "total" => 450000,
-                ],
-                "non_current_liabilities" => [
-                    "long_term_debt" => 300000,
-                    "total" => 300000,
-                ],
-                "total" => 750000,
-            ],
-            "equity" => [
-                "capital_stock" => 1000000,
-                "retained_earnings" => 400000,
-                "total" => 1400000,
-            ],
-            "total_liabilities_equity" => 2150000,
-        ],
-    ];
-
-    echo json_encode($response);
+    http_response_code(501);
+    echo json_encode([
+        "success" => false,
+        "message" => "This report is not available because the previous implementation returned fabricated figures. Use the ledger-backed financial reports instead.",
+    ]);
 }
 
 /**
@@ -670,39 +523,11 @@ function getBalanceSheet()
  */
 function getCashFlowStatement()
 {
-    $year = intval($_GET["year"] ?? date("Y"));
-
-    // Sample cash flow data
-    $response = [
-        "success" => true,
-        "data" => [
-            "period" => "Year $year",
-            "operating_activities" => [
-                "net_income" => 500000,
-                "depreciation" => 50000,
-                "changes_in_receivables" => -30000,
-                "changes_in_inventory" => -20000,
-                "changes_in_payables" => 40000,
-                "net_cash" => 540000,
-            ],
-            "investing_activities" => [
-                "purchase_of_equipment" => -100000,
-                "sale_of_assets" => 20000,
-                "net_cash" => -80000,
-            ],
-            "financing_activities" => [
-                "loan_proceeds" => 200000,
-                "loan_repayments" => -150000,
-                "dividends_paid" => -50000,
-                "net_cash" => 0,
-            ],
-            "net_change_in_cash" => 460000,
-            "beginning_cash" => 300000,
-            "ending_cash" => 760000,
-        ],
-    ];
-
-    echo json_encode($response);
+    http_response_code(501);
+    echo json_encode([
+        "success" => false,
+        "message" => "This report is not available because the previous implementation returned fabricated figures. Use the ledger-backed financial reports instead.",
+    ]);
 }
 
 /**
@@ -710,125 +535,9 @@ function getCashFlowStatement()
  */
 function getFinancialSummary()
 {
-    $year = intval($_GET["year"] ?? date("Y"));
-
-    try {
-        $db = DatabaseService::getInstance();
-
-        // Get monthly revenue data
-        $invoicesCollection = $db->getCollection("invoices");
-        $startDate = new MongoDB\BSON\UTCDateTime(
-            strtotime("$year-01-01") * 1000,
-        );
-        $endDate = new MongoDB\BSON\UTCDateTime(
-            strtotime($year + 1 . "-01-01") * 1000,
-        );
-
-        $monthlyPipeline = [
-            [
-                '$match' => [
-                    "created_at" => ['$gte' => $startDate, '$lt' => $endDate],
-                ],
-            ],
-            [
-                '$group' => [
-                    "_id" => ['$month' => '$created_at'],
-                    "revenue" => ['$sum' => '$total_amount'],
-                    "count" => ['$sum' => 1],
-                ],
-            ],
-            ['$sort' => ["_id" => 1]],
-        ];
-
-        $monthlyResult = $invoicesCollection
-            ->aggregate($monthlyPipeline)
-            ->toArray();
-
-        // Format monthly data
-        $monthlyData = [];
-        $monthNames = [
-            "Jan",
-            "Feb",
-            "Mar",
-            "Apr",
-            "May",
-            "Jun",
-            "Jul",
-            "Aug",
-            "Sep",
-            "Oct",
-            "Nov",
-            "Dec",
-        ];
-
-        for ($i = 1; $i <= 12; $i++) {
-            $found = false;
-            foreach ($monthlyResult as $item) {
-                if (isset($item["_id"]) && $item["_id"] == $i) {
-                    $monthlyData[] = [
-                        "month" => $monthNames[$i - 1],
-                        "revenue" => round($item["revenue"], 2),
-                        "invoices" => $item["count"],
-                    ];
-                    $found = true;
-                    break;
-                }
-            }
-            if (!$found) {
-                $monthlyData[] = [
-                    "month" => $monthNames[$i - 1],
-                    "revenue" => 0,
-                    "invoices" => 0,
-                ];
-            }
-        }
-
-        // Calculate totals
-        $totalRevenue = array_sum(array_column($monthlyData, "revenue"));
-        $totalInvoices = array_sum(array_column($monthlyData, "invoices"));
-        $averageMonthlyRevenue = $totalRevenue / 12;
-
-        // Use sample data if no real data
-        if ($totalRevenue == 0) {
-            $monthlyData = [];
-            for ($i = 0; $i < 12; $i++) {
-                $monthlyData[] = [
-                    "month" => $monthNames[$i],
-                    "revenue" => rand(300000, 600000),
-                    "invoices" => rand(10, 30),
-                ];
-            }
-            $totalRevenue = array_sum(array_column($monthlyData, "revenue"));
-            $totalInvoices = array_sum(array_column($monthlyData, "invoices"));
-            $averageMonthlyRevenue = $totalRevenue / 12;
-        }
-
-        $response = [
-            "success" => true,
-            "data" => [
-                "year" => $year,
-                "summary" => [
-                    "total_revenue" => round($totalRevenue, 2),
-                    "total_invoices" => $totalInvoices,
-                    "average_monthly_revenue" => round(
-                        $averageMonthlyRevenue,
-                        2,
-                    ),
-                    "average_invoice_value" =>
-                        $totalInvoices > 0
-                            ? round($totalRevenue / $totalInvoices, 2)
-                            : 0,
-                ],
-                "monthly_data" => $monthlyData,
-            ],
-        ];
-
-        echo json_encode($response);
-    } catch (Exception $e) {
-        error_log("Error getting financial summary: " . $e->getMessage());
-        echo json_encode([
-            "success" => false,
-            "message" => "Failed to get financial summary",
-        ]);
-    }
+    http_response_code(501);
+    echo json_encode([
+        "success" => false,
+        "message" => "This report is not available because the previous implementation returned fabricated figures. Use the ledger-backed financial reports instead.",
+    ]);
 }

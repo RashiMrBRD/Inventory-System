@@ -1,13 +1,15 @@
 <?php
+require_once __DIR__ . '/../../vendor/autoload.php';
 /**
  * Download Attachment API
  * Downloads an attachment from GridFS
  */
 
-session_start();
+\App\Helper\SessionHelper::start();
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode([
         'success' => false,
@@ -16,9 +18,9 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-require_once __DIR__ . '/../../vendor/autoload.php';
 
 use App\Model\JournalEntry;
+use App\Security\UploadSecurity;
 
 try {
     if (!isset($_GET['file_id'])) {
@@ -35,12 +37,20 @@ try {
         throw new Exception('File not found');
     }
     
-    // Set headers for download
-    header('Content-Type: ' . $fileData['type']);
-    header('Content-Disposition: attachment; filename="' . $fileData['filename'] . '"');
+    // Set headers for download. Legacy metadata is not trusted as an active content type.
+    $allowedMimeTypes = ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp', 'image/x-ms-bmp'];
+    $mimeType = in_array($fileData['mime_type'] ?? '', $allowedMimeTypes, true)
+        ? $fileData['mime_type']
+        : 'application/octet-stream';
+    $filename = UploadSecurity::sanitizeFilename((string)$fileData['filename']);
+    $asciiFilename = preg_replace('/[^A-Za-z0-9._-]/', '_', $filename) ?: 'attachment';
+
+    header('Content-Type: ' . $mimeType);
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Disposition: attachment; filename="' . $asciiFilename . '"; filename*=UTF-8\'\'' . rawurlencode($filename));
     header('Content-Length: ' . $fileData['size']);
-    header('Cache-Control: must-revalidate');
-    header('Pragma: public');
+    header('Cache-Control: private, no-store');
+    header('Pragma: no-cache');
     
     // Stream the file
     $stream = $fileData['stream'];

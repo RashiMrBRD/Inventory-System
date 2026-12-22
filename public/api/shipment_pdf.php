@@ -1,6 +1,6 @@
 <?php
-header('Expires: 0');
 require_once __DIR__ . '/../../vendor/autoload.php';
+header('Expires: 0');
 
 use App\Controller\AuthController;
 use App\Model\Shipment;

@@ -4,16 +4,19 @@
  * Create new journal entry
  */
 
-session_start();
+require_once __DIR__ . '/../../../vendor/autoload.php';
+
+\App\Helper\SessionHelper::start();
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     header('Location: /login');
     exit;
 }
 
-require_once __DIR__ . '/../../../vendor/autoload.php';
 use App\Controller\AccountingController;
+use App\Helper\HtmlHelper;
 
 $accountingController = new AccountingController();
 $error = '';
@@ -67,6 +70,12 @@ if (isset($_GET['copy']) && !empty($_GET['copy'])) {
 
 // Handle form submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!\App\Helper\CsrfHelper::validateRequest()) {
+        http_response_code(403);
+        echo 'Invalid CSRF token';
+        exit;
+    }
+
     $tags = !empty($_POST['tags']) ? array_map('trim', explode(',', $_POST['tags'])) : [];
     $tags = array_filter($tags); // Remove empty values
     
@@ -1370,7 +1379,7 @@ input[type="checkbox"] {
         $status = ucfirst($editEntry['status']);
         $statusColor = $editEntry['status'] === 'draft' ? 'var(--color-warning)' : ($editEntry['status'] === 'posted' ? 'var(--color-success)' : 'var(--color-danger)');
       ?>
-      Current Status: <span style="font-weight: 600; color: <?php echo $statusColor; ?>;"><?php echo $status; ?></span> • 
+      Current Status: <span style="font-weight: 600; color: <?php echo $statusColor; ?>;"><?php echo htmlspecialchars($status); ?></span> • 
       Modify the details below and save to update this entry.
       <?php if ($editEntry['status'] === 'posted'): ?>
       <strong style="color: var(--color-danger);">Note:</strong> This entry is already posted. Changes may affect account balances.
@@ -1426,7 +1435,7 @@ input[type="checkbox"] {
       <form method="POST" id="entry-form" enctype="multipart/form-data">
         <?php if ($editMode && $editEntry): ?>
         <!-- Hidden field for edit mode -->
-        <input type="hidden" name="entry_id" value="<?php echo $editEntry['_id']; ?>">
+        <input type="hidden" name="entry_id" value="<?php echo HtmlHelper::escape($editEntry['_id'] ?? ''); ?>">
         <?php endif; ?>
         
         <div class="je-section">
@@ -1724,7 +1733,7 @@ input[type="checkbox"] {
             </svg>
             Save Changes
           </button>
-          <button type="button" class="je-btn je-btn-danger" onclick="confirmDeleteEntry('<?php echo $editEntry['_id']; ?>')">
+          <button type="button" class="je-btn je-btn-danger" onclick="confirmDeleteEntry(<?php echo HtmlHelper::jsArgument($editEntry['_id'] ?? ''); ?>)">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
               <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2M10 11v6M14 11v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
             </svg>
@@ -1858,8 +1867,8 @@ input[type="checkbox"] {
 
 <script>
 let lineCounter = 0;
-const accounts = <?php echo json_encode($accounts); ?>;
-const currencySymbol = <?php echo json_encode($currencySymbol); ?>;
+const accounts = <?php echo json_encode($accounts, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+const currencySymbol = <?php echo json_encode($currencySymbol, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 let allTemplates = [];
 let filteredTemplates = [];
 
@@ -1882,13 +1891,13 @@ document.addEventListener('DOMContentLoaded', function() {
     debugLog('✏️ Edit Mode - Loading entry data');
     <?php if ($editMode && $editEntry): ?>
     // Populate tags from entry
-    const entryTags = <?php echo json_encode($editEntry['tags'] ?? []); ?>;
+    const entryTags = <?php echo json_encode($editEntry['tags'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
     entryTags.forEach(tag => {
       addTag(tag);
     });
     
     // Populate transaction lines from entry
-    const entryLines = <?php echo json_encode($editEntry['lines'] ?? []); ?>;
+    const entryLines = <?php echo json_encode($editEntry['lines'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
     entryLines.forEach(line => {
       addLine();
       const lastLine = document.querySelectorAll('.entry-line');
@@ -1923,7 +1932,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
     
     // Load attachments from entry
-    const entryAttachments = <?php echo json_encode($editEntry['attachments'] ?? []); ?>;
+    const entryAttachments = <?php echo json_encode($editEntry['attachments'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
     if (entryAttachments && entryAttachments.length > 0) {
       // Clear any stored files first
       attachedFiles = [];
@@ -1955,13 +1964,13 @@ document.addEventListener('DOMContentLoaded', function() {
     debugLog('📋 Copy Mode - Loading source entry data');
     <?php if ($copyMode && $sourceEntry): ?>
     // Populate tags from source entry
-    const sourceTags = <?php echo json_encode($sourceEntry['tags'] ?? []); ?>;
+    const sourceTags = <?php echo json_encode($sourceEntry['tags'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
     sourceTags.forEach(tag => {
       addTag(tag);
     });
     
     // Populate transaction lines from source entry
-    const sourceLines = <?php echo json_encode($sourceEntry['lines'] ?? []); ?>;
+    const sourceLines = <?php echo json_encode($sourceEntry['lines'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
     sourceLines.forEach(line => {
       addLine();
       const lastLine = document.querySelectorAll('.entry-line');
@@ -2155,7 +2164,7 @@ function confirmDeleteEntry(entryId) {
     form.action = 'journal-entries.php';
     form.innerHTML = `
       <input type="hidden" name="action" value="delete">
-      <input type="hidden" name="entry_id" value="${entryId}">
+      <input type="hidden" name="entry_id" value="${escapeHtml(entryId)}">
     `;
     document.body.appendChild(form);
     form.submit();
@@ -2221,7 +2230,7 @@ function renderTags() {
     const tagBox = document.createElement('span');
     tagBox.className = 'je-tag-box';
     tagBox.innerHTML = `
-      ${tag}
+      ${escapeHtml(tag)}
       <button type="button" class="je-tag-remove" onclick="removeTag(${index})" title="Remove tag">
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
           <path d="M18 6L6 18M6 6L18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -2302,7 +2311,7 @@ function renderFileList() {
     const info = document.createElement('div');
     info.className = 'je-file-info';
     info.innerHTML = `
-      <div class="je-file-name">${file.name}</div>
+      <div class="je-file-name">${escapeHtml(file.name)}</div>
       <div class="je-file-size">${sizeText}</div>
     `;
     
@@ -2312,7 +2321,7 @@ function renderFileList() {
     // For existing files from database, show download button
     if (file.isExisting && file.file_id) {
       const downloadBtn = document.createElement('a');
-      downloadBtn.href = `/api/download-attachment.php?file_id=${file.file_id}`;
+      downloadBtn.href = `/api/download-attachment.php?file_id=${encodeURIComponent(file.file_id)}`;
       downloadBtn.target = '_blank';
       downloadBtn.className = 'je-btn je-btn-ghost je-btn-sm';
       downloadBtn.style.textDecoration = 'none';
@@ -2371,11 +2380,11 @@ function viewFile(index) {
   // Render preview based on file type
   if (file.type.startsWith('image/')) {
     container.innerHTML = `
-      <img src="${file.dataUrl}" alt="${file.name}" style="width: 100%; height: auto; display: block;">
+      <img src="${escapeHtml(file.dataUrl)}" alt="${escapeHtml(file.name)}" style="width: 100%; height: auto; display: block;">
     `;
   } else if (file.type === 'application/pdf') {
     container.innerHTML = `
-      <iframe src="${file.dataUrl}" style="width: 100%; height: 600px; border: none;"></iframe>
+      <iframe src="${escapeHtml(file.dataUrl)}" style="width: 100%; height: 600px; border: none;"></iframe>
     `;
   } else {
     container.innerHTML = `
@@ -2385,9 +2394,9 @@ function viewFile(index) {
           <path d="M13 2v7h7" stroke="currentColor" stroke-width="2"/>
         </svg>
         <p style="color: var(--text-secondary); margin-bottom: 1rem;">Preview not available for this file type</p>
-        <p style="font-size: 0.875rem; color: var(--text-secondary);">File: ${file.name}</p>
+        <p style="font-size: 0.875rem; color: var(--text-secondary);">File: ${escapeHtml(file.name)}</p>
         <p style="font-size: 0.875rem; color: var(--text-secondary);">Size: ${(file.size / 1024).toFixed(2)} KB</p>
-        <a href="${file.dataUrl}" download="${file.name}" class="je-btn je-btn-primary" style="margin-top: 1rem; display: inline-flex;">
+        <a href="${escapeHtml(file.dataUrl)}" download="${escapeHtml(file.name)}" class="je-btn je-btn-primary" style="margin-top: 1rem; display: inline-flex;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
             <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4m4-5l5 5m0 0l5-5m-5 5V3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
           </svg>
@@ -2637,8 +2646,8 @@ function addLine() {
         <select name="line_${lineId}_account" class="je-input je-input-sm" required onchange="updateTotals(); saveFormDataToStorage();">
           <option value="">Select Account</option>
           ${accounts.map(acc => `
-            <option value="${acc.account_code}">
-              ${acc.account_code} - ${acc.account_name}
+            <option value="${escapeHtml(acc.account_code)}">
+              ${escapeHtml(acc.account_code)} - ${escapeHtml(acc.account_name)}
             </option>
           `).join('')}
         </select>
@@ -2648,7 +2657,7 @@ function addLine() {
           type="number" 
           name="line_${lineId}_debit" 
           class="je-input je-input-sm debit-input" 
-          placeholder="Debit (${currencySymbol})"
+          placeholder="Debit (${escapeHtml(currencySymbol)})"
           step="0.01"
           min="0"
           style="text-align: right; font-family: monospace;"
@@ -2660,7 +2669,7 @@ function addLine() {
           type="number" 
           name="line_${lineId}_credit" 
           class="je-input je-input-sm credit-input" 
-          placeholder="Credit (${currencySymbol})"
+          placeholder="Credit (${escapeHtml(currencySymbol)})"
           step="0.01"
           min="0"
           style="text-align: right; font-family: monospace;"
@@ -2821,18 +2830,18 @@ function renderTemplates(templates) {
     return;
   }
   
-  templateList.innerHTML = templates.map(template => `
-    <div class="je-template-item" onclick='applyTemplate(${JSON.stringify(template).replace(/'/g, "&apos;")})'>
+  templateList.innerHTML = templates.map((template, templateIndex) => `
+    <div class="je-template-item" onclick="applyTemplateByIndex(${templateIndex})">
       <div class="je-template-header">
-        <span class="je-template-number">${template.entry_number}</span>
-        <span class="je-template-date">${template.created_at}</span>
+        <span class="je-template-number">${escapeHtml(template.entry_number)}</span>
+        <span class="je-template-date">${escapeHtml(template.created_at)}</span>
       </div>
-      <div class="je-template-desc">${template.description}</div>
+      <div class="je-template-desc">${escapeHtml(template.description)}</div>
       <div class="je-template-meta">
-        <span class="je-template-type">${template.entry_type.replace('_', ' ')}</span>
+        <span class="je-template-type">${escapeHtml(template.entry_type.replace('_', ' '))}</span>
         <span class="je-template-lines">${template.lines.length} line(s)</span>
-        ${template.reference ? `<span class="je-template-lines">Ref: ${template.reference}</span>` : ''}
-        ${template.tags.length > 0 ? `<span class="je-template-lines">${template.tags.join(', ')}</span>` : ''}
+        ${template.reference ? `<span class="je-template-lines">Ref: ${escapeHtml(template.reference)}</span>` : ''}
+        ${template.tags.length > 0 ? `<span class="je-template-lines">${escapeHtml(template.tags.join(', '))}</span>` : ''}
       </div>
     </div>
   `).join('');
@@ -2854,6 +2863,13 @@ function filterTemplates(searchQuery) {
   }
   
   renderTemplates(filteredTemplates);
+}
+
+function applyTemplateByIndex(templateIndex) {
+  const template = filteredTemplates[templateIndex];
+  if (template) {
+    applyTemplate(template);
+  }
 }
 
 function applyTemplate(template) {
@@ -2918,8 +2934,8 @@ function addLineWithData(lineData) {
         <select name="line_${lineId}_account" class="je-input je-input-sm" required onchange="updateTotals(); saveFormDataToStorage();">
           <option value="">Select Account</option>
           ${accounts.map(acc => `
-            <option value="${acc.account_code}" ${acc.account_code === lineData.account_code ? 'selected' : ''}>
-              ${acc.account_code} - ${acc.account_name}
+            <option value="${escapeHtml(acc.account_code)}" ${acc.account_code === lineData.account_code ? 'selected' : ''}>
+              ${escapeHtml(acc.account_code)} - ${escapeHtml(acc.account_name)}
             </option>
           `).join('')}
         </select>
@@ -2929,10 +2945,10 @@ function addLineWithData(lineData) {
           type="number" 
           name="line_${lineId}_debit" 
           class="je-input je-input-sm debit-input" 
-          placeholder="Debit (${currencySymbol})"
+          placeholder="Debit (${escapeHtml(currencySymbol)})"
           step="0.01"
           min="0"
-          value="${lineData.debit || ''}"
+          value="${escapeHtml(lineData.debit || '')}"
           style="text-align: right; font-family: monospace;"
           oninput="updateTotals(); checkCredit(this, ${lineId}); saveFormDataToStorage();"
         >
@@ -2942,10 +2958,10 @@ function addLineWithData(lineData) {
           type="number" 
           name="line_${lineId}_credit" 
           class="je-input je-input-sm credit-input" 
-          placeholder="Credit (${currencySymbol})"
+          placeholder="Credit (${escapeHtml(currencySymbol)})"
           step="0.01"
           min="0"
-          value="${lineData.credit || ''}"
+          value="${escapeHtml(lineData.credit || '')}"
           style="text-align: right; font-family: monospace;"
           oninput="updateTotals(); checkDebit(this, ${lineId}); saveFormDataToStorage();"
         >

@@ -7,6 +7,7 @@
 require_once __DIR__ . '/../../../vendor/autoload.php';
 use App\Controller\AuthController;
 use App\Helper\CurrencyHelper;
+use App\Helper\HtmlHelper;
 use App\Model\Shipment;
 
 $authController = new AuthController();
@@ -523,12 +524,21 @@ ob_start();
         <td class="checkbox-column" style="display: none;">
           <input type="checkbox" class="shipment-checkbox" value="<?php echo htmlspecialchars($shipmentId); ?>" onchange="updateShipmentBatchToolbar()" style="cursor: pointer;">
         </td>
-        <td class="font-mono font-medium"><?php echo $shipment['shipment_number'] ?? 'N/A'; ?></td>
-        <td class="font-mono order-column-hide-print"><?php echo $shipment['order'] ?? '-'; ?></td>
-        <td class="font-medium"><?php echo $shipment['customer'] ?? '-'; ?></td>
-        <td><?php echo $shipment['carrier'] ?? '-'; ?></td>
-        <td class="font-mono text-primary"><?php echo $shipment['tracking'] ?? '-'; ?></td>
-        <td><?php echo isset($shipment['date']) ? date('M d, Y', strtotime($shipment['date'])) : '-'; ?></td>
+        <td class="font-mono font-medium"><?php echo HtmlHelper::escape($shipment['shipment_number'] ?? 'N/A'); ?></td>
+        <td class="font-mono order-column-hide-print"><?php echo HtmlHelper::escape($shipment['order'] ?? '-'); ?></td>
+        <td class="font-medium"><?php echo HtmlHelper::escape($shipment['customer'] ?? '-'); ?></td>
+        <td><?php echo HtmlHelper::escape($shipment['carrier'] ?? '-'); ?></td>
+        <td class="font-mono text-primary"><?php echo HtmlHelper::escape($shipment['tracking'] ?? '-'); ?></td>
+        <td><?php
+          $shipmentDate = $shipment['date'] ?? null;
+          if ($shipmentDate instanceof \MongoDB\BSON\UTCDateTime) {
+            echo HtmlHelper::escape($shipmentDate->toDateTime()->format('M d, Y'));
+          } elseif (is_scalar($shipmentDate) && strtotime((string)$shipmentDate) !== false) {
+            echo HtmlHelper::escape(date('M d, Y', strtotime((string)$shipmentDate)));
+          } else {
+            echo '-';
+          }
+        ?></td>
         <td>
           <?php
           $statusBadges = [
@@ -540,17 +550,17 @@ ob_start();
           ];
           $badgeClass = $statusBadges[$shipment['status']] ?? 'badge-default';
           ?>
-          <span class="badge <?php echo $badgeClass; ?>"><?php echo ucfirst(str_replace('-', ' ', $shipment['status'])); ?></span>
+          <span class="badge <?php echo HtmlHelper::escape($badgeClass); ?>"><?php echo HtmlHelper::escape(ucfirst(str_replace('-', ' ', (string)($shipment['status'] ?? 'pending')))); ?></span>
         </td>
         <td>
           <div style="display: flex; gap: 0.25rem; align-items: center;">
-            <button class="btn btn-ghost btn-sm" onclick="trackShipment('<?php echo $shipment['tracking'] ?? ''; ?>', '<?php echo $shipment['carrier'] ?? ''; ?>')" title="Track Shipment">
+            <button class="btn btn-ghost btn-sm" onclick="trackShipment(<?php echo HtmlHelper::jsArgument($shipment['tracking'] ?? ''); ?>, <?php echo HtmlHelper::jsArgument($shipment['carrier'] ?? ''); ?>)" title="Track Shipment">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <circle cx="12" cy="12" r="10"/>
                 <polyline points="12 6 12 12 16 14"/>
               </svg>
             </button>
-            <button class="btn btn-ghost btn-sm" onclick="printShipmentLabel('<?php echo htmlspecialchars($shipmentId); ?>')" title="Print Label">
+            <button class="btn btn-ghost btn-sm" onclick="printShipmentLabel(<?php echo HtmlHelper::jsArgument($shipmentId); ?>)" title="Print Label">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="6 9 6 2 18 2 18 9"/>
                 <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
@@ -558,7 +568,7 @@ ob_start();
               </svg>
             </button>
             <?php if ($smtpConfigured): ?>
-            <button class="btn btn-ghost btn-sm" onclick="emailShipmentNotification('<?php echo htmlspecialchars($shipmentId); ?>')" title="Email Customer">
+            <button class="btn btn-ghost btn-sm" onclick="emailShipmentNotification(<?php echo HtmlHelper::jsArgument($shipmentId); ?>)" title="Email Customer">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="2" y="4" width="20" height="16" rx="2"/>
                 <path d="M22 7L13 13C12.5 13.3 11.5 13.3 11 13L2 7"/>
@@ -572,7 +582,7 @@ ob_start();
               </svg>
             </button>
             <?php endif; ?>
-            <button class="btn btn-ghost btn-sm" data-shipment-id="<?php echo htmlspecialchars($shipmentId); ?>" onclick="deleteShipment(this, '<?php echo htmlspecialchars($shipmentId); ?>')" title="Delete" style="color: hsl(0 74% 42%);">
+            <button class="btn btn-ghost btn-sm" data-shipment-id="<?php echo htmlspecialchars($shipmentId); ?>" onclick="deleteShipment(this, <?php echo HtmlHelper::jsArgument($shipmentId); ?>)" title="Delete" style="color: hsl(0 74% 42%);">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
                 <line x1="10" y1="11" x2="10" y2="17"/>
@@ -1558,6 +1568,9 @@ async function refreshShipmentsTable(showToast = false) {
         
         const tracking = shipment.tracking || '-';
         const carrier = shipment.carrier || '-';
+        const trackingArg = escapeInlineJsArgument(tracking);
+        const carrierArg = escapeInlineJsArgument(carrier);
+        const shipmentIdArg = escapeInlineJsArgument(shipmentId);
         
         // Set data attribute for shipment ID
         row.setAttribute('data-shipment-id', shipmentId);
@@ -1566,26 +1579,26 @@ async function refreshShipmentsTable(showToast = false) {
         
         row.innerHTML = `
           <td class="checkbox-column" style="display: none;">
-            <input type="checkbox" class="shipment-checkbox" value="${shipmentId}" onchange="updateShipmentBatchToolbar()" style="cursor: pointer;">
+            <input type="checkbox" class="shipment-checkbox" value="${escapeHtml(shipmentId)}" onchange="updateShipmentBatchToolbar()" style="cursor: pointer;">
           </td>
-          <td class="font-mono font-medium">${shipmentNumber}</td>
-          <td class="font-mono order-column-hide-print">${shipment.order || '-'}</td>
-          <td class="font-medium">${shipment.customer || '-'}</td>
-          <td>${carrier}</td>
-          <td class="font-mono text-primary">${tracking}</td>
-          <td>${shipDate}</td>
+          <td class="font-mono font-medium">${escapeHtml(shipmentNumber)}</td>
+          <td class="font-mono order-column-hide-print">${escapeHtml(shipment.order || '-')}</td>
+          <td class="font-medium">${escapeHtml(shipment.customer || '-')}</td>
+          <td>${escapeHtml(carrier)}</td>
+          <td class="font-mono text-primary">${escapeHtml(tracking)}</td>
+          <td>${escapeHtml(shipDate)}</td>
           <td>
-            <span class="badge ${statusClass}">${statusDisplay}</span>
+            <span class="badge ${escapeHtml(statusClass)}">${escapeHtml(statusDisplay)}</span>
           </td>
           <td>
             <div style="display: flex; gap: 0.25rem; align-items: center;">
-              <button class="btn btn-ghost btn-sm" onclick="trackShipment('${tracking}', '${carrier}')" title="Track Shipment">
+              <button class="btn btn-ghost btn-sm" onclick="trackShipment(${trackingArg}, ${carrierArg})" title="Track Shipment">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="12" cy="12" r="10"/>
                   <polyline points="12 6 12 12 16 14"/>
                 </svg>
               </button>
-              <button class="btn btn-ghost btn-sm" onclick="printShipmentLabel('${shipmentId}')" title="Print Label">
+              <button class="btn btn-ghost btn-sm" onclick="printShipmentLabel(${shipmentIdArg})" title="Print Label">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="6 9 6 2 18 2 18 9"/>
                   <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
@@ -1593,7 +1606,7 @@ async function refreshShipmentsTable(showToast = false) {
                 </svg>
               </button>
               ${smtpConfigured ? `
-              <button class="btn btn-ghost btn-sm" onclick="emailShipmentNotification('${shipmentId}')" title="Email Customer">
+              <button class="btn btn-ghost btn-sm" onclick="emailShipmentNotification(${shipmentIdArg})" title="Email Customer">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <rect x="2" y="4" width="20" height="16" rx="2"/>
                   <path d="M22 7L13 13C12.5 13.3 11.5 13.3 11 13L2 7"/>
@@ -1607,7 +1620,7 @@ async function refreshShipmentsTable(showToast = false) {
                 </svg>
               </button>
               `}
-              <button class="btn btn-ghost btn-sm" onclick="deleteShipment(this, '${shipmentId}')" title="Delete" style="color: hsl(0 74% 42%);">
+              <button class="btn btn-ghost btn-sm" onclick="deleteShipment(this, ${shipmentIdArg})" title="Delete" style="color: hsl(0 74% 42%);">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
                   <line x1="10" y1="11" x2="10" y2="17"/>
@@ -1676,7 +1689,7 @@ function updateShipmentSummary() {
     const totalCost = shippingCost + insurance;
 
     // Get currency symbol from PHP
-    const currencySymbol = '<?php echo CurrencyHelper::symbol(); ?>';
+    const currencySymbol = <?php echo json_encode((string)CurrencyHelper::symbol(), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
 
     // Update summary fields
     const packagesEl = document.getElementById('modalPackagesCount');
@@ -1749,7 +1762,7 @@ window.addEventListener('resize', applyShipmentResponsive);
 
 function trackShipment(tracking) {
   Toast.info('Opening tracking for: ' + tracking);
-  window.open(`https://www.google.com/search?q=track+${tracking}`, '_blank');
+  window.open(`https://www.google.com/search?q=track+${encodeURIComponent(tracking)}`, '_blank');
 }
 
 function printLabel(id) {
@@ -1901,23 +1914,23 @@ function trackShipment(tracking, carrier) {
   const trackingUrls = {
     // Philippine Carriers
     'Lalamove': `https://www.lalamove.com/en-ph/track`, // Note: Lalamove uses app-based tracking
-    'LBC': `https://www.lbcexpress.com/track/?tracking_no=${tracking}`,
-    'J&T Express': `https://www.jtexpress.ph/tracking?billno=${tracking}`,
-    'Ninja Van': `https://www.ninjavan.co/en-ph/tracking?id=${tracking}`,
-    'Shopee Express': `https://spx.ph/tracking?query=${tracking}`,
-    'Lazada Express': `https://www.lel.com.ph/track?trackingNumber=${tracking}`,
-    'Flash Express': `https://www.flashexpress.ph/tracking?awb=${tracking}`,
-    'GoGo Xpress': `https://gogoxpress.com/track-your-order/?order_id=${tracking}`,
+    'LBC': `https://www.lbcexpress.com/track/?tracking_no=${encodeURIComponent(tracking)}`,
+    'J&T Express': `https://www.jtexpress.ph/tracking?billno=${encodeURIComponent(tracking)}`,
+    'Ninja Van': `https://www.ninjavan.co/en-ph/tracking?id=${encodeURIComponent(tracking)}`,
+    'Shopee Express': `https://spx.ph/tracking?query=${encodeURIComponent(tracking)}`,
+    'Lazada Express': `https://www.lel.com.ph/track?trackingNumber=${encodeURIComponent(tracking)}`,
+    'Flash Express': `https://www.flashexpress.ph/tracking?awb=${encodeURIComponent(tracking)}`,
+    'GoGo Xpress': `https://gogoxpress.com/track-your-order/?order_id=${encodeURIComponent(tracking)}`,
     'Grab Express': `https://www.grab.com/ph/express/`, // Note: Grab uses in-app tracking
-    'Entrego': `https://www.entrego.com.ph/track/${tracking}`,
-    '2GO Express': `https://www.2go.com.ph/track-and-trace/?ref_no=${tracking}`,
-    'AP Cargo': `https://www.apcargo.com/tracking/?awb=${tracking}`,
+    'Entrego': `https://www.entrego.com.ph/track/${encodeURIComponent(tracking)}`,
+    '2GO Express': `https://www.2go.com.ph/track-and-trace/?ref_no=${encodeURIComponent(tracking)}`,
+    'AP Cargo': `https://www.apcargo.com/tracking/?awb=${encodeURIComponent(tracking)}`,
     
     // International Carriers
-    'FedEx': `https://www.fedex.com/fedextrack/?trknbr=${tracking}`,
-    'UPS': `https://www.ups.com/track?tracknum=${tracking}`,
-    'USPS': `https://tools.usps.com/go/TrackConfirmAction?tLabels=${tracking}`,
-    'DHL': `https://www.dhl.com/en/express/tracking.html?AWB=${tracking}`
+    'FedEx': `https://www.fedex.com/fedextrack/?trknbr=${encodeURIComponent(tracking)}`,
+    'UPS': `https://www.ups.com/track?tracknum=${encodeURIComponent(tracking)}`,
+    'USPS': `https://tools.usps.com/go/TrackConfirmAction?tLabels=${encodeURIComponent(tracking)}`,
+    'DHL': `https://www.dhl.com/en/express/tracking.html?AWB=${encodeURIComponent(tracking)}`
   };
   
   const url = trackingUrls[carrier];
@@ -1945,7 +1958,7 @@ function printShipmentLabel(shipmentId) {
     }
     
     // Find the shipment row to get details for the title
-    const row = document.querySelector(`tr[data-shipment-id="${shipmentId}"]`);
+    const row = document.querySelector(`tr[data-shipment-id="${CSS.escape(shipmentId)}"]`);
     let shipmentNumber = shipmentId;
     let customerName = '';
     
@@ -2194,7 +2207,7 @@ async function deleteShipment(button, shipmentId) {
   row.style.opacity = '0.5';
   
   try {
-    const response = await fetch(`/api/shipments?id=${shipmentId}`, {
+    const response = await fetch(`/api/shipments?id=${encodeURIComponent(shipmentId)}`, {
       method: 'DELETE',
       headers: {
         'Content-Type': 'application/json'

@@ -1,15 +1,23 @@
 <?php
-session_start();
 require_once __DIR__ . '/../../vendor/autoload.php';
+\App\Helper\SessionHelper::start();
 
 use App\Model\JournalEntry;
+use App\Security\UploadSecurity;
 
 header('Content-Type: application/json');
 
 // Check if user is logged in
-if (!isset($_SESSION['user_id'])) {
+$apiAuthController = new \App\Controller\AuthController();
+if (!$apiAuthController->isLoggedIn()) {
     http_response_code(401);
     echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+    exit;
+}
+
+if (\App\Helper\CsrfHelper::isUnsafeMethod((string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) && !\App\Helper\CsrfHelper::validateRequest()) {
+    http_response_code(403);
+    echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
     exit;
 }
 
@@ -53,10 +61,20 @@ try {
             exit;
         }
 
-        // Set headers for file download
-        header('Content-Type: ' . $fileData['mime_type']);
-        header('Content-Disposition: attachment; filename="' . $fileData['filename'] . '"');
+        // Legacy metadata is not trusted as an active content type.
+        $allowedMimeTypes = ['application/pdf', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/bmp', 'image/x-ms-bmp'];
+        $mimeType = in_array($fileData['mime_type'] ?? '', $allowedMimeTypes, true)
+            ? $fileData['mime_type']
+            : 'application/octet-stream';
+        $filename = UploadSecurity::sanitizeFilename((string)$fileData['filename']);
+        $asciiFilename = preg_replace('/[^A-Za-z0-9._-]/', '_', $filename) ?: 'attachment';
+
+        header('Content-Type: ' . $mimeType);
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: attachment; filename="' . $asciiFilename . '"; filename*=UTF-8\'\'' . rawurlencode($filename));
         header('Content-Length: ' . $fileData['size']);
+        header('Cache-Control: private, no-store');
+        header('Pragma: no-cache');
 
         // Output file stream
         fpassthru($fileData['stream']);

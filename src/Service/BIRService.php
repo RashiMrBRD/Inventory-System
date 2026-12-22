@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use App\Model\BirForm;
+use App\Security\TenantScope;
 use App\Service\DatabaseService;
 use MongoDB\BSON\ObjectId;
 use MongoDB\BSON\UTCDateTime;
@@ -17,9 +18,7 @@ use MongoDB\BSON\UTCDateTime;
 class BIRService
 {
     private const VAT_RATE = 0.12; // 12% VAT
-    private const CUSTOMS_DUTY_RATE = 0.3; // 30% average customs duty
     private const CORPORATE_TAX_RATE = 0.25; // 25% corporate tax under CREATE Law
-    private const MCIT_RATE = 0.01; // 1% Minimum Corporate Income Tax
 
     private const EWT_RATES = [
         "professional_services" => 0.1,
@@ -43,28 +42,28 @@ class BIRService
      */
     public static function generateRAMSAY307($containerData)
     {
-        // Calculate import duties based on container data
+        $containerNumber = trim((string)($containerData["container_number"] ?? ""));
+        $arrivalDate = trim((string)($containerData["arrival_date"] ?? ""));
+        if ($containerNumber === '' || $containerNumber === 'N/A' || $arrivalDate === '') {
+            throw new \InvalidArgumentException('Container number and arrival date are required');
+        }
+
+        // Import duty depends on the assessed commodity classification. Require the
+        // assessed duty instead of inventing a rate or estimating the value of goods.
         $valueOfGoods = self::extractValueOfGoods($containerData);
+        if (!isset($containerData["customs_duty"]) || !is_numeric($containerData["customs_duty"])) {
+            throw new \InvalidArgumentException('Assessed customs duty is required');
+        }
 
-        // Calculate customs duty (30% of CIF value)
-        $customsDuty = $valueOfGoods * self::CUSTOMS_DUTY_RATE;
-
-        // Calculate import VAT (12% of CIF + duty)
-        $importVAT = ($valueOfGoods + $customsDuty) * self::VAT_RATE;
-
-        // Other taxes (documentary stamps, etc.)
-        $otherTaxes = self::calculateOtherImportTaxes($valueOfGoods);
+        $customsDuty = max(0.0, floatval($containerData["customs_duty"]));
+        $otherTaxes = max(0.0, floatval($containerData["other_taxes"] ?? 0));
+        $importVAT = isset($containerData["import_vat"]) && is_numeric($containerData["import_vat"])
+            ? max(0.0, floatval($containerData["import_vat"]))
+            : ($valueOfGoods + $customsDuty) * self::VAT_RATE;
 
         $totalDuties = $customsDuty + $importVAT + $otherTaxes;
 
-        // Generate container number if not provided
-        $containerNumber = $containerData["container_number"] ?? "";
-        if (empty($containerNumber) || $containerNumber === "N/A") {
-            $containerNumber = self::generateContainerNumber();
-        }
-
         // Calculate due date (15 days from arrival)
-        $arrivalDate = $containerData["arrival_date"] ?? date("Y-m-d");
         $dueDate = date("Y-m-d", strtotime($arrivalDate . " +15 days"));
 
         // Prepare form data
@@ -99,84 +98,19 @@ class BIRService
     }
 
     /**
-     * Extract value of goods from container data
+     * Extract explicitly supplied value of goods from container data.
      * @param array $containerData
      * @return float
      */
     private static function extractValueOfGoods(array $containerData): float
     {
-        // Priority: value_of_goods > total_cost > insurance_amount > calculated from shipping
-        if (
-            !empty($containerData["value_of_goods"]) &&
-            $containerData["value_of_goods"] > 0
-        ) {
-            return floatval($containerData["value_of_goods"]);
+        foreach (["value_of_goods", "total_cost"] as $field) {
+            if (!empty($containerData[$field]) && is_numeric($containerData[$field]) && $containerData[$field] > 0) {
+                return floatval($containerData[$field]);
+            }
         }
 
-        if (
-            !empty($containerData["total_cost"]) &&
-            $containerData["total_cost"] > 0
-        ) {
-            return floatval($containerData["total_cost"]);
-        }
-
-        if (
-            !empty($containerData["insurance_amount"]) &&
-            $containerData["insurance_amount"] > 0
-        ) {
-            return floatval($containerData["insurance_amount"]);
-        }
-
-        // Estimate from shipping cost (CIF value is typically 10x shipping)
-        $shippingCost = floatval($containerData["shipping_cost"] ?? 0);
-        if ($shippingCost > 0) {
-            return $shippingCost * 10;
-        }
-
-        // Default value for demonstration
-        return 50000.0;
-    }
-
-    /**
-     * Calculate other import taxes (documentary stamps, etc.)
-     * @param float $valueOfGoods
-     * @return float
-     */
-    private static function calculateOtherImportTaxes(
-        float $valueOfGoods,
-    ): float {
-        // Documentary stamp tax (typically 1% on customs documents)
-        $documentaryStamp = $valueOfGoods * 0.01;
-
-        // Processing fees (fixed amount)
-        $processingFee = 500.0;
-
-        return $documentaryStamp + $processingFee;
-    }
-
-    /**
-     * Generate a realistic container number
-     * @return string
-     */
-    private static function generateContainerNumber(): string
-    {
-        $prefixes = [
-            "MSC",
-            "CMA",
-            "HAP",
-            "OOC",
-            "TSL",
-            "EVL",
-            "MSK",
-            "ONE",
-            "COS",
-            "ZIM",
-        ];
-        $prefix = $prefixes[array_rand($prefixes)];
-        $number = mt_rand(100000, 999999);
-        $checkDigit = mt_rand(0, 9);
-
-        return $prefix . "U" . $number . $checkDigit;
+        throw new \InvalidArgumentException('A positive declared value of goods is required');
     }
 
     /**
@@ -383,22 +317,13 @@ class BIRService
         $payment = self::getPaymentById($paymentId);
 
         if (!$payment) {
-            // Use sample data if payment not found
-            $payment = [
-                "payee_name" => "Sample Vendor Corporation",
-                "payee_tin" => "000-000-000-000",
-                "payee_address" => "Manila, Philippines",
-                "payment_date" => date("Y-m-d"),
-                "amount" => 10000,
-                "withholding_type" => "professional_services",
-                "description" => "Professional Services",
-            ];
+            throw new \RuntimeException('Payment not found');
         }
 
         $withholdingType =
             $payment["withholding_type"] ?? "professional_services";
         $rate = self::EWT_RATES[$withholdingType] ?? 0.1;
-        $grossAmount = floatval($payment["amount"] ?? 10000);
+        $grossAmount = floatval($payment["amount"] ?? 0);
         $amountWithheld = $grossAmount * $rate;
 
         $formData = [
@@ -445,8 +370,10 @@ class BIRService
         // Calculate regular tax (25% under CREATE Law)
         $regularTax = $taxableIncome * self::CORPORATE_TAX_RATE;
 
-        // Calculate MCIT (1% of gross income - applicable from 4th year)
-        $mcit = $grossIncome * self::MCIT_RATE;
+        // MCIT returned to 2% after the temporary CREATE reduction ended on 2023-06-30.
+        // Applicability still depends on the corporation's first years of operation and is not inferred here.
+        $mcitRate = $year >= 2024 ? 0.02 : 0.01;
+        $mcit = $grossIncome * $mcitRate;
 
         // Apply higher of regular tax or MCIT
         $taxDue = max($regularTax, $mcit);
@@ -481,6 +408,8 @@ class BIRService
             "taxable_income" => round($taxableIncome, 2),
             "regular_tax" => round($regularTax, 2),
             "mcit" => round($mcit, 2),
+            "mcit_rate" => $mcitRate,
+            "calculation_notice" => "Draft calculation uses the general 25% corporate rate and does not determine small-corporation or MCIT applicability; review against current BIR rules before filing.",
             "tax_type_applied" => $mcit > $regularTax ? "MCIT" : "Regular",
             "tax_due" => round($taxDue, 2),
             "tax_withheld" => round($taxWithheld, 2),
@@ -561,50 +490,12 @@ class BIRService
      */
     public static function submitToEFPS($formData)
     {
-        try {
-            // Validate form before submission
-            $validation = self::validateForm(
-                $formData["form_type"] ?? "",
-                $formData,
-            );
-
-            if (!$validation["valid"]) {
-                return [
-                    "success" => false,
-                    "message" =>
-                        "Form validation failed: " .
-                        implode(", ", $validation["errors"]),
-                ];
-            }
-
-            // Generate eFPS reference number
-            $referenceNumber =
-                "EFPS" .
-                date("Y") .
-                str_pad(mt_rand(1, 999999), 6, "0", STR_PAD_LEFT);
-
-            // Update form status to submitted
-            if (!empty($formData["id"])) {
-                $birForm = new BirForm();
-                $birForm->update($formData["id"], [
-                    "status" => "submitted",
-                    "efps_reference" => $referenceNumber,
-                    "submitted_at" => date("Y-m-d H:i:s"),
-                ]);
-            }
-
-            return [
-                "success" => true,
-                "message" => "Form successfully submitted to eFPS",
-                "reference_number" => $referenceNumber,
-            ];
-        } catch (\Exception $e) {
-            error_log("Error submitting to eFPS: " . $e->getMessage());
-            return [
-                "success" => false,
-                "message" => "Failed to submit to eFPS: " . $e->getMessage(),
-            ];
-        }
+        // There is no verified eFPS transport integration in this codebase. Never
+        // fabricate a reference number or mark a tax form as submitted without one.
+        return [
+            "success" => false,
+            "message" => "eFPS submission is unavailable because no verified eFPS integration is configured",
+        ];
     }
 
     /**
@@ -816,6 +707,18 @@ class BIRService
     // ========== Helper Methods ==========
 
     /**
+     * Add the authenticated tenant constraint before any direct financial aggregation.
+     *
+     * @param array<int,array<string,mixed>> $pipeline
+     * @return array<int,array<string,mixed>>
+     */
+    private static function tenantScopedPipeline(array $pipeline): array
+    {
+        array_unshift($pipeline, ['$match' => TenantScope::scopedFilter([])]);
+        return $pipeline;
+    }
+
+    /**
      * Get sales data for a period
      * @param string $period Format: YYYY-MM
      * @return array
@@ -854,7 +757,7 @@ class BIRService
                 ],
             ];
 
-            $result = $collection->aggregate($pipeline)->toArray();
+            $result = $collection->aggregate(self::tenantScopedPipeline($pipeline))->toArray();
 
             if (!empty($result)) {
                 return [
@@ -867,20 +770,19 @@ class BIRService
                 ];
             }
 
-            // Return sample data if no real data
             return [
-                "total" => 100000,
-                "vatable" => 85000,
-                "zero_rated" => 10000,
-                "exempt" => 5000,
+                "total" => 0,
+                "vatable" => 0,
+                "zero_rated" => 0,
+                "exempt" => 0,
             ];
         } catch (\Exception $e) {
             error_log("Error getting sales data: " . $e->getMessage());
             return [
-                "total" => 100000,
-                "vatable" => 85000,
-                "zero_rated" => 10000,
-                "exempt" => 5000,
+                "total" => 0,
+                "vatable" => 0,
+                "zero_rated" => 0,
+                "exempt" => 0,
             ];
         }
     }
@@ -921,7 +823,7 @@ class BIRService
                 ],
             ];
 
-            $result = $collection->aggregate($pipeline)->toArray();
+            $result = $collection->aggregate(self::tenantScopedPipeline($pipeline))->toArray();
 
             if (!empty($result)) {
                 return [
@@ -929,11 +831,10 @@ class BIRService
                 ];
             }
 
-            // Return sample data if no real data
-            return ["total" => 50000];
+            return ["total" => 0];
         } catch (\Exception $e) {
             error_log("Error getting purchase data: " . $e->getMessage());
-            return ["total" => 50000];
+            return ["total" => 0];
         }
     }
 
@@ -990,7 +891,7 @@ class BIRService
                 ],
             ];
 
-            $result = $collection->aggregate($pipeline)->toArray();
+            $result = $collection->aggregate(self::tenantScopedPipeline($pipeline))->toArray();
 
             $withholdingData = [
                 "compensation" => 0,
@@ -1005,26 +906,15 @@ class BIRService
                 $withholdingData[$type] = floatval($item["total"] ?? 0);
             }
 
-            // If no real data, return sample data
-            if (array_sum($withholdingData) == 0) {
-                return [
-                    "compensation" => 5000,
-                    "professional" => 3000,
-                    "rental" => 2000,
-                    "interest" => 1000,
-                    "contractors" => 1500,
-                ];
-            }
-
             return $withholdingData;
         } catch (\Exception $e) {
             error_log("Error getting withholding data: " . $e->getMessage());
             return [
-                "compensation" => 5000,
-                "professional" => 3000,
-                "rental" => 2000,
-                "interest" => 1000,
-                "contractors" => 1500,
+                "compensation" => 0,
+                "professional" => 0,
+                "rental" => 0,
+                "interest" => 0,
+                "contractors" => 0,
             ];
         }
     }
@@ -1040,9 +930,7 @@ class BIRService
             $db = DatabaseService::getInstance();
             $collection = $db->getCollection("payments");
 
-            $payment = $collection->findOne([
-                "_id" => new ObjectId($paymentId),
-            ]);
+            $payment = $collection->findOne(TenantScope::scopedIdFilter((string)$paymentId));
 
             if ($payment) {
                 return (array) $payment;
@@ -1088,7 +976,7 @@ class BIRService
             ];
 
             $salesResult = $invoicesCollection
-                ->aggregate($salesPipeline)
+                ->aggregate(self::tenantScopedPipeline($salesPipeline))
                 ->toArray();
             $grossIncome = !empty($salesResult)
                 ? floatval($salesResult[0]["gross_income"] ?? 0)
@@ -1114,7 +1002,7 @@ class BIRService
             ];
 
             $costResult = $ordersCollection
-                ->aggregate($costPipeline)
+                ->aggregate(self::tenantScopedPipeline($costPipeline))
                 ->toArray();
             $costOfSales = !empty($costResult)
                 ? floatval($costResult[0]["cost_of_sales"] ?? 0)
@@ -1138,29 +1026,46 @@ class BIRService
             ];
 
             $taxResult = $birFormsCollection
-                ->aggregate($taxPipeline)
+                ->aggregate(self::tenantScopedPipeline($taxPipeline))
                 ->toArray();
             $taxWithheld = !empty($taxResult)
                 ? floatval($taxResult[0]["tax_withheld"] ?? 0)
                 : 0;
 
-            // Calculate values
-            $grossProfit = max(0, $grossIncome - $costOfSales);
-            $operatingExpenses = $grossIncome * 0.15; // Estimate 15% operating expenses
-            $allowableDeductions = $costOfSales + $operatingExpenses;
+            // Get recorded business expenses from journal entries. Do not estimate expenses.
+            $expensesCollection = $db->getCollection("journal_entries");
+            $expensePipeline = [
+                [
+                    '$match' => [
+                        "created_at" => [
+                            '$gte' => $startDate,
+                            '$lt' => $endDate,
+                        ],
+                    ],
+                ],
+                ['$unwind' => '$line_items'],
+                [
+                    '$match' => [
+                        'line_items.account_type' => ['$in' => ['Expense', 'Operating Expense', 'Administrative Expense', 'Selling Expense']],
+                    ],
+                ],
+                [
+                    '$group' => [
+                        "_id" => null,
+                        "total_expenses" => ['$sum' => '$line_items.debit'],
+                    ],
+                ],
+            ];
+            $expenseResult = $expensesCollection
+                ->aggregate(self::tenantScopedPipeline($expensePipeline))
+                ->toArray();
+            $operatingExpenses = !empty($expenseResult)
+                ? floatval($expenseResult[0]["total_expenses"] ?? 0)
+                : 0;
 
-            // Return sample data if no real data
-            if ($grossIncome == 0) {
-                return [
-                    "gross_income" => 5000000,
-                    "cost_of_sales" => 3000000,
-                    "gross_profit" => 2000000,
-                    "operating_expenses" => 500000,
-                    "allowable_deductions" => 3500000,
-                    "tax_withheld" => 50000,
-                    "tax_credits" => 10000,
-                ];
-            }
+            // Calculate values only from recorded data.
+            $grossProfit = max(0, $grossIncome - $costOfSales);
+            $allowableDeductions = $costOfSales + $operatingExpenses;
 
             return [
                 "gross_income" => $grossIncome,
@@ -1176,13 +1081,13 @@ class BIRService
                 "Error getting annual financial data: " . $e->getMessage(),
             );
             return [
-                "gross_income" => 5000000,
-                "cost_of_sales" => 3000000,
-                "gross_profit" => 2000000,
-                "operating_expenses" => 500000,
-                "allowable_deductions" => 3500000,
-                "tax_withheld" => 50000,
-                "tax_credits" => 10000,
+                "gross_income" => 0,
+                "cost_of_sales" => 0,
+                "gross_profit" => 0,
+                "operating_expenses" => 0,
+                "allowable_deductions" => 0,
+                "tax_withheld" => 0,
+                "tax_credits" => 0,
             ];
         }
     }
@@ -1223,17 +1128,16 @@ class BIRService
                 ],
             ];
 
-            $result = $collection->aggregate($pipeline)->toArray();
+            $result = $collection->aggregate(self::tenantScopedPipeline($pipeline))->toArray();
 
             if (!empty($result)) {
                 return floatval($result[0]["total"] ?? 0);
             }
 
-            // Return sample data if no real data
-            return 80000;
+            return 0.0;
         } catch (\Exception $e) {
             error_log("Error getting gross receipts: " . $e->getMessage());
-            return 80000;
+            return 0.0;
         }
     }
 
