@@ -486,11 +486,11 @@ ob_start();
         <tbody>
           <tr style="border-bottom: 1px solid var(--border-color);">
             <th style="text-align:left; font-weight:600; padding:10px 16px; width: 25%; background: var(--bg-secondary); color: var(--text-primary);">Company</th>
-            <td style="padding:10px 16px; background: white;"><?php echo htmlspecialchars($branding['company_name'] ?: '—'); ?></td>
+            <td style="padding:10px 16px; background: white;"><?php echo htmlspecialchars($branding['company_name'] ?: '-'); ?></td>
           </tr>
           <tr style="border-bottom: 1px solid var(--border-color);">
             <th style="text-align:left; font-weight:600; padding:10px 16px; background: var(--bg-secondary); color: var(--text-primary);">Prepared By</th>
-            <td style="padding:10px 16px; background: white;"><?php echo htmlspecialchars($_SESSION['user_name'] ?? '—'); ?></td>
+            <td style="padding:10px 16px; background: white;"><?php echo htmlspecialchars($_SESSION['user_name'] ?? '-'); ?></td>
           </tr>
           <?php if (!empty($branding['company_address'])): ?>
           <tr style="border-bottom: 1px solid var(--border-color);">
@@ -506,7 +506,7 @@ ob_start();
           <?php endif; ?>
           <tr style="border-bottom: 1px solid var(--border-color);">
             <th style="text-align:left; font-weight:600; padding:10px 16px; background: var(--bg-secondary); color: var(--text-primary);">Report</th>
-            <td style="padding:10px 16px; background: white;"><?php echo htmlspecialchars($reportTitle ?: '—'); ?></td>
+            <td style="padding:10px 16px; background: white;"><?php echo htmlspecialchars($reportTitle ?: '-'); ?></td>
           </tr>
           <tr style="border-bottom: 1px solid var(--border-color);">
             <th style="text-align:left; font-weight:600; padding:10px 16px; background: var(--bg-secondary); color: var(--text-primary);">Period</th>
@@ -514,7 +514,7 @@ ob_start();
               <?php if ($reportType === 'balance_sheet' || $reportType === 'trial_balance'): ?>
                 As of <?php echo date('F j, Y', strtotime($asOfDate)); ?>
               <?php else: ?>
-                <?php echo date('F j, Y', strtotime($startDate)); ?> — <?php echo date('F j, Y', strtotime($endDate)); ?>
+                <?php echo date('F j, Y', strtotime($startDate)); ?> - <?php echo date('F j, Y', strtotime($endDate)); ?>
               <?php endif; ?>
             </td>
           </tr>

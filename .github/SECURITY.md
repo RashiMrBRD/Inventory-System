@@ -82,7 +82,7 @@ This project is in **alpha** status. While security best practices are implement
 ### First-Run Account Creation
 No default administrator account exists. The administrator account is created through the
 application's first-run registration screen. Older releases and legacy setup scripts seeded
-a well-known `admin` / `admin123` account — any installation that ever used those versions
+a well-known `admin` / `admin123` account - any installation that ever used those versions
 should verify that this account does not still exist with its original password.
 
 ### Docker Security

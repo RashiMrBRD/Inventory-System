@@ -523,7 +523,7 @@ C:\xampp\apache\logs\error.log
 <details>
 <summary><b>❌ Login not working</b></summary>
 
-When login does not work even though you entered the correct credentials, you might need to initialize the database. Run the setup script from the command line to create the necessary database indexes. The script is non-destructive and never creates user accounts — administrator accounts are created through the application's first-run registration screen.
+When login does not work even though you entered the correct credentials, you might need to initialize the database. Run the setup script from the command line to create the necessary database indexes. The script is non-destructive and never creates user accounts - administrator accounts are created through the application's first-run registration screen.
 
 **Initialize the database by running:**
 ```bash

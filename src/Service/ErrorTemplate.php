@@ -31,7 +31,7 @@ class ErrorTemplate
         'UNAUTHORIZED' => [
             'icon' => '🔒',
             'label' => 'ACCESS DENIED',
-            'head' => 'Access Denied — Cannot Proceed',
+            'head' => 'Access Denied - Cannot Proceed',
             'body' => 'You are not authorized to access this database.'
         ],
         'FORBIDDEN' => [
