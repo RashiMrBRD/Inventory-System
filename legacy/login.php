@@ -154,9 +154,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </form>
         
         <div class="info">
-            <strong>Demo Credentials:</strong>
-            Username: admin<br>
-            Password: admin123
+            <strong>Archived legacy version.</strong><br>
+            This login form is not part of the current application.<br>
+            No public demo credentials exist.
         </div>
     </div>
 </body>
